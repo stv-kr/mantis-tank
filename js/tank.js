@@ -484,8 +484,14 @@ export async function buildTank(scene, renderer, onProgress = () => {}) {
     }
     if (x < TANK.x0 + 1.5 || x > TANK.x1 - 1.5 || z < TANK.z0 + 1.5 || z > TANK.z1 - 1.5) continue;
     { const rx = x - BURROW.x, rz = z - BURROW.z, along = rx * BURROW.dx + rz * BURROW.dz, lat = rx * BURROW.dz - rz * BURROW.dx;
-      if (along > -1 && along < 15 && Math.abs(lat) < 2.4 + s * 0.5 + along * 0.12) continue; }       // nothing in the way out of the burrow
-    spots.push({ x, z, s, k: Math.floor(rnd() * stoneGeos.length), rx: rnd() * 6.3, ry: rnd() * 6.3, rz: rnd() * 6.3 });
+      if (along > -1 && along < 15 && Math.abs(lat) < 2.4 + s * 0.5 + along * 0.12) continue;         // nothing in the way out of the burrow
+      const spot = { x, z, s, k: Math.floor(rnd() * stoneGeos.length), rx: rnd() * 6.3, ry: rnd() * 6.3, rz: rnd() * 6.3 };
+      // nor under the porch and down the tunnel, where the animal comes and goes. Decided after the stone was drawn
+      // from the sequence, so that every other stone stays where it was.
+      if (along > -(BURROW.length + 3) && along <= -1 && Math.abs(lat) < 4.2 + s * 0.5) continue;
+      // and a wider apron in front of the door, where it turns round to back in and its legs and feelers sweep wide
+      if (along > -1 && along < 12 && Math.abs(lat) < 3.4 + s * 0.5 + along * 0.15) continue;
+      spots.push(spot); }
   }
   const dummy = new THREE.Object3D();
   const rubble = new THREE.Group(); env.add(rubble);

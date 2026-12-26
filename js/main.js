@@ -1,0 +1,306 @@
+import * as THREE from 'three';
+import { TANK, BURROW, sandHeight } from './layout.js';
+import { clamp, lerp, damp, smoothstep } from './util.js';
+import { buildTank, patchFog } from './tank.js';
+import { Post } from './post.js';
+import * as G from './game.js';
+import * as store from './store.js';
+import { World } from './world.js';
+import { initUI } from './ui.js';
+
+const params = new URLSearchParams(location.search);
+const TEST = params.has('test');
+const GAME = !TEST || params.has('game');          // look-dev tools run without the care game
+const canvas = document.getElementById('view');
+const loadEl = document.getElementById('loading'), barEl = document.getElementById('bar');
+
+patchFog();
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+
+// ---------- picture quality ----------
+// The scene is drawn at the screen's real pixel density where the device keeps up. 'auto' steps down when frames get
+// slow and climbs back when there is room; 'max' always draws every pixel; 'save' draws one per CSS pixel.
+const coarse = matchMedia('(pointer: coarse)').matches;
+const small = Math.min(screen.width, screen.height) < 600;
+const DPR = devicePixelRatio || 1;
+const Q = { pref: TEST ? 'test' : (store.getPref('quality') || 'auto'), top: 1, dpr: 1, msaa: 4, rad: 1.5, taps: coarse ? 30 : 44, level: 0, dofK: 1 };
+function qualityTop(pref, w, h) {
+  if (pref === 'test') return +params.get('dpr') || 1;
+  let d = pref === 'max' ? Math.min(Math.max(DPR, 1.5), 3) : pref === 'save' ? Math.min(DPR, 1) : Math.min(DPR, small ? 2.5 : 2);
+  const budget = pref === 'max' ? 10e6 : 6.5e6;           // pixels; very large screens stay within what a GPU can fill
+  return Math.max(Math.min(1, d), Math.min(d, Math.sqrt(budget / Math.max(1, w * h))));
+}
+// steps taken, in order, when the device cannot keep up
+const LADDER = [{ k: 1, taps: 1, msaa: 4 }, { k: 1, taps: 0.6, msaa: 4 }, { k: 0.85, taps: 0.6, msaa: 4 }, { k: 0.72, taps: 0.6, msaa: 4 }, { k: 0.72, taps: 0.5, msaa: 2 }, { k: 0.6, taps: 0.5, msaa: 2 }];
+function applyQuality() {
+  const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+  Q.top = qualityTop(Q.pref, w, h);
+  const L = LADDER[Q.pref === 'auto' ? Q.level : 0];
+  Q.dpr = Math.max(Math.min(1, Q.top), Q.top * L.k); Q.dofK = L.taps; Q.msaa = L.msaa;
+}
+function setQuality(pref) { Q.pref = pref; Q.level = 0; store.setPref('quality', pref); resize(); }
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 8, 700);
+const post = new Post(renderer, { msaa: 4 });
+
+// ---------- view state ----------
+const view = { cx: 0, cy: 21, h: 44, tcx: 0, tcy: 21, th: 44, parX: 0, parY: 0, follow: false, focus: 120, W: 1, H: 1, aspect: 1, hCover: 44, hMax: 60 };
+const H_MIN = 5.5;
+function camDist(h) { const s = clamp(Math.log(h / H_MIN) / Math.log(110 / H_MIN), 0, 1); return lerp(34, 165, s); }
+function limits() {
+  view.hCover = Math.min(45.5, (TANK.W + 1) / view.aspect);
+  view.hMax = clamp(Math.max(view.hCover, Math.min(112, 86 / view.aspect), 54), H_MIN, 112);
+}
+function clampView() {
+  view.th = clamp(view.th, H_MIN, view.hMax);
+  const hw = view.th * view.aspect / 2, hh = view.th / 2, m = 3;
+  const x0 = TANK.x0 - m + hw, x1 = TANK.x1 + m - hw;
+  view.tcx = x0 > x1 ? 0 : clamp(view.tcx, x0, x1);
+  const y0 = -m + hh, y1 = 46 + m - hh;
+  view.tcy = y0 > y1 ? 22 : clamp(view.tcy, y0, y1);
+}
+function resize() {
+  const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+  view.W = w; view.H = h; view.aspect = w / h;
+  applyQuality();
+  renderer.setPixelRatio(Q.dpr); renderer.setSize(w, h, false);
+  post.msaa = Q.msaa; post.setSize(w * Q.dpr, h * Q.dpr);
+  camera.aspect = view.aspect;
+  const first = view.hMax === 60 && !view._init;
+  limits();
+  if (first) {            // open on the lower part of the tank, where the animal lives
+    view.th = view.h = Math.min(view.hCover, Math.max(26, 44 / view.aspect));
+    view.tcy = view.cy = view.th / 2 - 1.5; view.tcx = view.cx = -3; view._init = true;
+  }
+  clampView();
+}
+
+function applyCamera(dt, t) {
+  view.h = damp(view.h, view.th, 9, dt); view.cx = damp(view.cx, view.tcx, 9, dt); view.cy = damp(view.cy, view.tcy, 9, dt);
+  const d = camDist(view.h);
+  camera.fov = 2 * Math.atan(view.h / 2 / d) * 180 / Math.PI;
+  const sway = 0.12 * (d / 100);
+  const px = view.parX * d * 0.05 + Math.sin(t * 0.21) * sway, py = view.parY * d * 0.035 + Math.sin(t * 0.17 + 1.3) * sway * 0.6;
+  const zs = clamp(Math.log(view.h / H_MIN) / Math.log(110 / H_MIN), 0, 1);
+  const pitch = lerp(0.21, 0.11, zs) * (1 - smoothstep(16, 36, view.cy));
+  camera.position.set(view.cx + px, view.cy + py + d * pitch, d);
+  camera.lookAt(view.cx, view.cy, 0);
+  camera.updateProjectionMatrix();
+}
+
+let tank = null, mantis = null, lightLevel = 1, lightTarget = 1;
+let simTime = 0, forceFocus = false;
+const proj = new THREE.Vector3();
+
+function frame(dt) {
+  simTime += dt;
+  lightLevel = damp(lightLevel, lightTarget, 1.2, dt);
+  tank.setLight(lightLevel);
+  if (mantis) mantis.update(dt, simTime, { camera, view, light: lightLevel });
+  if (world) world.update(dt, simTime, lightLevel);
+  if (view.follow && mantis) { view.tcx = mantis.pos.x; view.tcy = mantis.pos.y + 1; clampView(); }
+  applyCamera(dt, simTime);
+  tank.update(simTime);
+  tank.setParticleScale(view.H * Q.dpr / (2 * Math.tan(camera.fov * Math.PI / 360)));
+  // focus on the animal when it is in frame, otherwise on whatever sits mid-screen
+  let hint = -1, fu = 0.5, fv = 0.5;
+  if (mantis && mantis.visible) {
+    proj.copy(mantis.focusPoint).project(camera);
+    if (Math.abs(proj.x) < 1.0 && Math.abs(proj.y) < 1.0) { hint = camera.position.distanceTo(mantis.focusPoint); fu = proj.x * 0.5 + 0.5; fv = proj.y * 0.5 + 0.5; }
+  }
+  const resH = view.H * Q.dpr;
+  // a whole-tank view is sharp front to back; the blur grows as the view closes in, the way a macro lens behaves
+  const wide = 1 - 0.7 * smoothstep(16, 38, view.h);
+  const maxBlur = resH * clamp(0.10 / view.h, 0.0, 0.013) * wide;
+  post.render(scene, camera, {
+    focusHint: hint, focusU: fu, focusV: fv, focusK: forceFocus ? 1 : 1 - Math.exp(-5 * dt), aperture: resH * clamp(0.24 / view.h, 0.003, 0.04) * wide, maxBlur,
+    rad: Math.max(Q.rad, maxBlur * maxBlur / (2 * Q.taps * Q.dofK)),          // keeps the number of blur samples bounded at any resolution
+    time: simTime, exposure: 1.0, bloom: 0.5, bloomThreshold: 1.1,
+  });
+}
+
+// ---------- input ----------
+function worldAt(px, py, h = view.h, cx = view.cx, cy = view.cy) {
+  const nx = (px / view.W) * 2 - 1, ny = 1 - (py / view.H) * 2;
+  return { x: cx + nx * h * view.aspect / 2, y: cy + ny * h / 2, nx, ny };
+}
+function zoomAt(px, py, factor) {
+  const w = worldAt(px, py, view.th, view.tcx, view.tcy);
+  view.th = clamp(view.th * factor, H_MIN, view.hMax);
+  view.tcx = w.x - w.nx * view.th * view.aspect / 2; view.tcy = w.y - w.ny * view.th / 2;
+  clampView();
+}
+const pointers = new Map(); let pinch = null, moved = 0, lastTap = 0;
+canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; pinch = null; });
+canvas.addEventListener('pointermove', (e) => {
+  if (!pointers.has(e.pointerId)) { if (e.pointerType === 'mouse') { view.parX = (e.clientX / view.W) * 2 - 1; view.parY = 1 - (e.clientY / view.H) * 2; } return; }
+  const p = pointers.get(e.pointerId); const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (pointers.size === 1) {
+    moved += Math.abs(dx) + Math.abs(dy);
+    const k = view.th / view.H; view.tcx -= dx * k; view.tcy += dy * k; if (moved > 6) view.follow = false, syncUI(); clampView();
+  } else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    if (pinch) { zoomAt(mx, my, pinch.d / d); const k = view.th / view.H; view.tcx -= (mx - pinch.mx) * k; view.tcy += (my - pinch.my) * k; clampView(); }
+    pinch = { d, mx, my }; moved = 99; view.follow = false; syncUI();
+  }
+});
+const up = (e) => {
+  if (pointers.size === 1 && moved < 6) {
+    const now = performance.now();
+    if (now - lastTap < 320) { if (view.th > view.hCover * 0.55) zoomAt(e.clientX, e.clientY, 14 / view.th); else { view.th = view.hCover; clampView(); } lastTap = 0; }
+    else { lastTap = now; const w = worldAt(e.clientX, e.clientY); if (mantis) mantis.onTap(w.x, w.y); }
+  }
+  pointers.delete(e.pointerId); pinch = null;
+};
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))); }, { passive: false });
+addEventListener('resize', resize);
+
+function syncUI() { const f = document.getElementById('btnFollow'); if (f) f.setAttribute('aria-pressed', view.follow ? 'true' : 'false'); }
+function bindUI() {
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+  on('btnFollow', () => { view.follow = !view.follow; if (view.follow && view.th > 30) view.th = 24; syncUI(); });
+  on('btnIn', () => zoomAt(view.W / 2, view.H / 2, 0.7));
+  on('btnOut', () => zoomAt(view.W / 2, view.H / 2, 1 / 0.7));
+  on('btnLight', () => { if (S) return lampToggle(); lightTarget = lightTarget > 0.5 ? 0 : 1; document.getElementById('btnLight').setAttribute('aria-pressed', lightTarget > 0.5 ? 'true' : 'false'); });
+  on('btnFull', () => { const el = document.documentElement; try { (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {}); } catch (_) {} });
+  let hideT = 0; const ui = document.getElementById('ui');
+  const wake = () => { ui.classList.remove('idle'); clearTimeout(hideT); hideT = setTimeout(() => ui.classList.add('idle'), 6000); };
+  ['pointerdown', 'pointermove', 'keydown', 'wheel'].forEach((ev) => addEventListener(ev, wake, { passive: true })); wake();
+}
+
+// ---------- care game: state, saving, and its links to the animal and the tank ----------
+let S = null, world = null, ui = null, clockSkew = 0, lastTick = 0, lastLocal = 0, lastCloud = 0, cloudDue = Infinity, lastPane = 0, loadedStamp = 0, wasReset = false;
+const gnow = () => Date.now() + clockSkew;
+function applyState() { if (!S) return; if (world) world.sync(S, gnow()); lightTarget = G.lampOn(S, gnow()) ? 1 : 0; }
+function saveNow(cloud) {
+  if (!S || TEST) return;
+  S.saved = gnow(); store.saveLocal(S); lastLocal = performance.now();
+  if (cloud) { store.saveCloud(S); lastCloud = performance.now(); cloudDue = Infinity; }
+}
+function changed() { applyState(); saveNow(false); cloudDue = Math.min(cloudDue, performance.now() + 4000); }
+function lampToggle() {
+  if (!S) return;
+  if (S.gear.timer) { ui.toast('조명은 타이머가 맡고 있어요.'); return; }
+  G.setLamp(S, !S.w.lamp); changed(); ui.render();
+}
+function takePend(kind) { const a = S.pend || []; const i = a.findIndex((p) => p.kind === kind); return i >= 0 ? a.splice(i, 1)[0] : null; }
+function sayNew(n0, last0) {            // show a note the simulation has just written
+  const l = S.log[S.log.length - 1]; if (l && (S.log.length !== n0 || l !== last0)) ui.toast(l.m, l.k === 'bad' || l.k === 'warn' ? l.k : '');
+}
+function feed(kind, vita) {
+  if (!S || !mantis) return false;
+  if (mantis.food && mantis.queue && mantis.queue.length >= 2) { ui.toast('먼저 넣은 먹이부터 지켜봐 주세요.'); return false; }
+  if (!G.useFood(S, kind)) return false;
+  if (vita) S.inv.vita--;
+  (S.pend || (S.pend = [])).push({ kind, vita: !!vita });
+  mantis.dropFood(kind); if (view.th < 20) { view.th = Math.min(view.hCover, 30); clampView(); }
+  return true;
+}
+function hookMantis() {
+  if (!mantis) return;
+  mantis.judge = (kind) => (S ? G.judgeFood(S, kind) : { ok: true });
+  mantis.onAte = (kind) => { if (!S) return; const n0 = S.log.length, l0 = S.log[n0 - 1], p = takePend(kind); G.ate(S, kind, gnow(), { vita: !!(p && p.vita) }); sayNew(n0, l0); changed(); ui.render(); };
+  mantis.onRefused = (kind, why, x, z) => {
+    if (!S) return; const n0 = S.log.length, l0 = S.log[n0 - 1]; takePend(kind); G.refused(S, kind, why, gnow());
+    const w = S.waste[S.waste.length - 1]; if (w && w.k === 'food') { w.x = +x.toFixed(1); w.z = +z.toFixed(1); }
+    sayNew(n0, l0); changed(); ui.render();
+  };
+  mantis.onStartle = (k) => { if (S) G.disturb(S, k); };
+}
+function adopt(s) {
+  S = s; if (!S.pend) S.pend = [];
+  for (const p of S.pend) { S.inv[p.kind] = (S.inv[p.kind] || 0) + 1; if (p.vita) S.inv.vita = (S.inv.vita || 0) + 1; }      // food that was still sinking when the page closed
+  S.pend = [];
+  const t = gnow(), gap = t - S.t, notes = G.advance(S, t);
+  if (world) world.clear();
+  applyState(); ui.render();
+  if (gap > 30 * 60000 && notes.length) ui.away(notes, gap);
+}
+function gameTick() {
+  if (!S) return;
+  const t = gnow(), gap = t - S.t, notes = G.advance(S, t);
+  applyState();
+  if (notes.length) { if (gap > 30 * 60000) ui.away(notes, gap); else notes.slice(-2).forEach((l) => ui.toast(l.m, l.k === 'bad' || l.k === 'warn' || l.k === 'good' ? l.k : '')); ui.render(); lastPane = performance.now(); }
+  else if (performance.now() - lastPane > 20000) { ui.refresh(); lastPane = performance.now(); }
+  else ui.refresh.hud();
+  const p = performance.now();
+  if (p - lastLocal > 15000) saveNow(false);
+  if (p > cloudDue || p - lastCloud > 300000) saveNow(true);
+}
+const ctx = {
+  get S() { return S; }, now: gnow, changed, feed, lampToggle,
+  get quality() { return Q.pref; }, setQuality, fragile: store.saveIsFragile(),
+  newGame(o) { S = G.newGame({ now: gnow(), ...o }); S.pend = []; if (world) world.clear(); applyState(); saveNow(true); ui.render(); ui.toast(`${G.josa(S.name || '갯가재', '이', '가')} 수조에 들어왔어요. 굴에서 나올 때까지 기다려 보세요.`, 'good'); },
+  reset() { wasReset = true; S = null; store.clearLocal(); ui.hide(); ui.render(); if (mantis) mantis.setMode('normal'); tank.setDoor(false); ui.welcome(); },
+};
+async function startGame() {
+  ui = initUI(ctx);
+  if (mantis) { world = new World(scene, tank, mantis); hookMantis(); }
+  if (TEST) { adopt(G.newGame({ now: gnow(), speed: 2, name: '테스트' })); return; }
+  store.hotWatch(() => S);
+  addEventListener('visibilitychange', () => { if (document.hidden) saveNow(true); });
+  addEventListener('pagehide', () => saveNow(true));
+  const ok = (d) => d && d.v === 1 && d.a && d.w;
+  const first = (await store.hotData()) || store.loadLocal();
+  const cloud = store.loadCloud().then((c) => (ok(c) ? c : null), () => null);
+  if (ok(first)) { loadedStamp = first.saved || 0; adopt(first); }
+  // the account copy may answer late; take it when it is the newer one, or when nothing was found on this device
+  cloud.then((c) => { if (!c || wasReset) return; if (!S || !loadedStamp || (c.saved || 0) > loadedStamp + 1000) { document.getElementById('modal').hidden = true; loadedStamp = c.saved || 1; adopt(c); ui.toast('저장해 둔 수조를 불러왔어요.'); } });
+  if (!S) { if (store.cloudOn) await Promise.race([cloud, new Promise((r) => setTimeout(r, 6000))]); if (!S) ui.welcome(); }
+}
+
+// ---------- boot ----------
+async function boot() {
+  resize();
+  tank = await buildTank(scene, renderer, (f) => { barEl.style.width = Math.round(f * 100) + '%'; });
+  if (!params.has('nomantis')) {
+    try {
+      const { createMantis } = await import('./mantis.js');
+      mantis = await createMantis(scene, tank, GAME ? 6 : 13.5);
+    } catch (err) { console.error('mantis failed', err); }
+  }
+  tank.setLight(1); tank.update(0);
+  renderer.render(scene, camera);     // warm up shadow map before the reflection capture
+  tank.refreshCube();
+  bindUI();
+  loadEl.classList.add('gone');
+  if (TEST) {
+    loadEl.remove(); if (!params.has('ui')) { document.getElementById('ui').style.display = 'none'; document.getElementById('hud').style.display = 'none'; }
+    if (GAME) { await startGame(); window.__game = { G, get S() { return S; }, set S(v) { adopt(v); }, get ui() { return ui; }, get world() { return world; }, tick: gameTick, skip(ms) { clockSkew += ms; gameTick(); }, changed }; }
+    window.__api = { view, camera, scene, tank, renderer, THREE, get mantis() { return mantis; }, clampView,
+      step(dt, n = 1) { for (let i = 0; i < n; i++) { simTime += dt; if (mantis) mantis.update(dt, simTime, { camera, view, light: lightLevel }); } },
+      draw(dt = 0.016) { view.h = view.th; view.cx = view.tcx; view.cy = view.tcy; frame(dt); },
+      light(l) { lightLevel = lightTarget = l; },
+      settle() { view.h = view.th; view.cx = view.tcx; view.cy = view.tcy; forceFocus = true; frame(0); frame(0); frame(0); forceFocus = false; },
+      raw(pos, tgt, fov = 30) { camera.position.set(...pos); camera.up.set(0, 1, 0); if (Math.abs(pos[0] - tgt[0]) + Math.abs(pos[2] - tgt[2]) < 0.01) camera.up.set(0, 0, -1); camera.lookAt(...tgt); camera.fov = fov; camera.updateProjectionMatrix();
+        const d = scene.fog.density; scene.fog.density = 0; tank.update(simTime);
+        post.render(scene, camera, { focusHint: 100, focusU: 0.5, focusV: 0.5, focusK: 1, aperture: 0, maxBlur: 0, rad: 2, time: simTime, exposure: 1, bloom: 0.3, bloomThreshold: 1.1 });
+        scene.fog.density = d; camera.up.set(0, 1, 0); } };
+    frame(0.016);
+    window.__ready = true;
+    return;
+  }
+  startGame().catch((e) => console.error('game failed', e));
+  let last = performance.now(), ft = 16, slowT = 0, fastT = 0, lastUp = -1e9, holdUntil = 0, hold = 60000; const t0 = last;
+  const loop = (now) => {
+    if (now - lastTick > 2000) { lastTick = now; try { gameTick(); } catch (e) { console.error(e); } }
+    const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
+    // 'auto' picture quality: step down when frames stay slow, try a step back up after a calm spell
+    if (raw < 2 && Q.pref === 'auto' && now - t0 > 4000) {          // not while the scene is still warming up, nor after the tab was away
+      ft = lerp(ft, Math.min(raw * 1000, 200), 0.06); slowT = ft > 29 ? slowT + Math.min(raw, 0.25) : 0; fastT = ft < 19.5 ? fastT + raw : 0;
+      if (slowT > 2.5 && Q.level < LADDER.length - 1) {
+        if (now - lastUp < 20000) { holdUntil = now + hold; hold = Math.min(hold * 2, 600000); }     // the step up did not hold: wait longer before the next try
+        Q.level++; slowT = 0; fastT = 0; ft = 22; resize();
+      } else if (fastT > 10 && Q.level > 0 && now > holdUntil) { Q.level--; fastT = 0; slowT = 0; lastUp = now; resize(); }
+    }
+    frame(dt); requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+boot().catch((e) => { console.error(e); loadEl.querySelector('p').textContent = '불러오지 못했습니다. 새로 고침해 주세요.'; });

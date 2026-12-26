@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from '../lib/three.module.min.js';
 import { TANK, BURROW, sandHeight } from './layout.js';
 import { clamp, lerp, damp, smoothstep } from './util.js';
 import { buildTank, patchFog } from './tank.js';
@@ -7,6 +7,7 @@ import * as G from './game.js';
 import * as store from './store.js';
 import { World } from './world.js';
 import { initUI } from './ui.js';
+import * as gfx from './gfx.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -15,7 +16,9 @@ const canvas = document.getElementById('view');
 const loadEl = document.getElementById('loading'), barEl = document.getElementById('bar');
 
 patchFog();
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false }); }
+catch (e) { loadEl.querySelector('p').textContent = '이 브라우저에서는 3D 화면(WebGL2)을 켤 수 없어요.\n' + (e && e.message || ''); throw e; }
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -38,15 +41,18 @@ function qualityTop(pref, w, h) {
 const LADDER = [{ k: 1, taps: 1, msaa: 4 }, { k: 1, taps: 0.6, msaa: 4 }, { k: 0.85, taps: 0.6, msaa: 4 }, { k: 0.72, taps: 0.6, msaa: 4 }, { k: 0.72, taps: 0.5, msaa: 2 }, { k: 0.6, taps: 0.5, msaa: 2 }];
 function applyQuality() {
   const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-  Q.top = qualityTop(Q.pref, w, h);
   const L = LADDER[Q.pref === 'auto' ? Q.level : 0];
-  Q.dpr = Math.max(Math.min(1, Q.top), Q.top * L.k); Q.dofK = L.taps; Q.msaa = L.msaa;
+  const f = gfx.fit(w, h, qualityTop(Q.pref, w, h), L.msaa, Q.pref);          // what this device's memory allows
+  Q.top = f.dpr;
+  Q.dpr = Math.max(Math.min(1, Q.top), Q.top * L.k); Q.dofK = L.taps; Q.msaa = f.msaa;
 }
 function setQuality(pref) { Q.pref = pref; Q.level = 0; store.setPref('quality', pref); resize(); }
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 8, 700);
 const post = new Post(renderer, { msaa: 4 });
+gfx.attach({ renderer, post, canvas, state: () => ({ dpr: Q.dpr, msaa: Q.msaa, pref: Q.pref, level: Q.level }) });
+let frameNo = 0, probeAt = 3;             // frames drawn, and the frame on which the drawing is next checked
 
 // ---------- view state ----------
 const view = { cx: 0, cy: 21, h: 44, tcx: 0, tcy: 21, th: 44, parX: 0, parY: 0, follow: false, focus: 120, W: 1, H: 1, aspect: 1, hCover: 44, hMax: 60 };
@@ -70,6 +76,7 @@ function resize() {
   applyQuality();
   renderer.setPixelRatio(Q.dpr); renderer.setSize(w, h, false);
   post.msaa = Q.msaa; post.setSize(w * Q.dpr, h * Q.dpr);
+  probeAt = Math.min(probeAt, frameNo + 3);
   camera.aspect = view.aspect;
   const first = view.hMax === 60 && !view._init;
   limits();
@@ -236,6 +243,7 @@ function gameTick() {
 const ctx = {
   get S() { return S; }, now: gnow, changed, feed, lampToggle,
   get quality() { return Q.pref; }, setQuality, fragile: store.saveIsFragile(),
+  gfx: { tier: gfx.TIER, why: gfx.WHY, showDiag: gfx.showDiag, reset: gfx.resetTier },
   newGame(o) { S = G.newGame({ now: gnow(), ...o }); S.pend = []; if (world) world.clear(); applyState(); saveNow(true); ui.render(); ui.toast(`${G.josa(S.name || '갯가재', '이', '가')} 수조에 들어왔어요. 굴에서 나올 때까지 기다려 보세요.`, 'good'); },
   reset() { wasReset = true; S = null; store.clearLocal(); ui.hide(); ui.render(); if (mantis) mantis.setMode('normal'); tank.setDoor(false); ui.welcome(); },
 };
@@ -286,7 +294,8 @@ async function boot() {
     window.__ready = true;
     return;
   }
-  startGame().catch((e) => console.error('game failed', e));
+  startGame().then(() => { if (gfx.TIER > 0 && ui) ui.toast('이 기기에 맞춰 가벼운 화질로 그리고 있어요.'); }).catch((e) => console.error('game failed', e));
+  const probes = [45, 150, 600];
   let last = performance.now(), ft = 16, slowT = 0, fastT = 0, lastUp = -1e9, holdUntil = 0, hold = 60000; const t0 = last;
   const loop = (now) => {
     if (now - lastTick > 2000) { lastTick = now; try { gameTick(); } catch (e) { console.error(e); } }
@@ -299,8 +308,11 @@ async function boot() {
         Q.level++; slowT = 0; fastT = 0; ft = 22; resize();
       } else if (fastT > 10 && Q.level > 0 && now > holdUntil) { Q.level--; fastT = 0; slowT = 0; lastUp = now; resize(); }
     }
-    frame(dt); requestAnimationFrame(loop);
+    frame(dt);
+    if (++frameNo >= probeAt) { probeAt = probes.find((n) => n > frameNo) || Infinity; gfx.probe(lightLevel); }
+    if (now - t0 > 8000) gfx.settled();
+    requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
 }
-boot().catch((e) => { console.error(e); loadEl.querySelector('p').textContent = '불러오지 못했습니다. 새로 고침해 주세요.'; });
+boot().catch((e) => { console.error(e); loadEl.querySelector('p').textContent = '불러오지 못했습니다. 새로 고침해 주세요.\n' + String(e && e.message || e).slice(0, 200); });

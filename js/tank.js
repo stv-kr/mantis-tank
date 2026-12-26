@@ -1,6 +1,7 @@
 // The aquarium: glass box, sand bed, rockwork, burrow, equipment, water surface, light and caustics.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.module.min.js';
 import { GLTFLoader } from '../lib/loaders/GLTFLoader.js';
+import { PROFILE } from './gfx.js';
 import { TANK, BURROW, sandHeight } from './layout.js';
 import { mulberry32, fbm, GLSL_NOISE } from './util.js';
 import { buildNav } from './nav.js';
@@ -311,7 +312,34 @@ async function loadModel(loader, name) {
   const mod = await import(`../assets/${name}.glb.js`);
   const bin = atob(mod.default), n = bin.length, bytes = new Uint8Array(n);
   for (let i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
-  return loader.parseAsync(bytes.buffer, '');
+  const g = await loader.parseAsync(bytes.buffer, '');
+  const users = new Map();                 // picture -> the textures that show it
+  g.scene.traverse((o) => {
+    for (const m of [].concat(o.material || [])) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
+      const t = m[k]; if (t) { if (!users.has(t.source)) users.set(t.source, new Set()); users.get(t.source).add(t); }
+    }
+  });
+  // a picture shown by one texture is sent to the GPU exactly once, so its copy on the page can go afterwards
+  for (const set of users.values()) lighten([...set][0], set.size === 1);
+  return g;
+}
+// A decoded picture is four bytes a pixel on the page's side as well as on the GPU's. Once the GPU has it the page's
+// copy is let go, and on a device that fell back to a lighter tier the picture is halved first.
+function lighten(tex, release = true) {
+  const img = tex.image;
+  if (!img || !img.width) return;
+  if (PROFILE.tex < 1) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * PROFILE.tex)); c.height = Math.max(1, Math.round(img.height * PROFILE.tex));
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+    if (img.close) img.close();
+    tex.image = c; tex.needsUpdate = true;
+  }
+  if (release) tex.onUpdate = () => {
+    tex.onUpdate = null;
+    const i = tex.image;
+    if (i && i.close) i.close(); else if (i && i.getContext) { i.width = i.height = 1; }
+  };
 }
 function placeRock(parent, src, spec, obstacles) {
   const g = normalizedClone(src);
@@ -365,7 +393,7 @@ export async function buildTank(scene, renderer, onProgress = () => {}) {
   const tick = () => onProgress(++done / total);
   const [models, texs] = await Promise.all([
     Promise.all(names.map((n) => loadModel(loader, n).then((g) => { tick(); return [n, g.scene]; }))),
-    Promise.all(texNames.map((n) => texLoader.loadAsync(`assets/${n}.webp`).then((t) => { tick(); return t; }))),
+    Promise.all(texNames.map((n) => texLoader.loadAsync(`assets/${n}.webp`).then((t) => { tick(); if (PROFILE.tex < 1) lighten(t); return t; }))),
   ]);
   const M = Object.fromEntries(models);
 
@@ -373,12 +401,12 @@ export async function buildTank(scene, renderer, onProgress = () => {}) {
   const env = new THREE.Group(); root.add(env);   // static scenery
 
   // ---- light ----
-  const caustics = new Caustics(1024);
+  const caustics = new Caustics(PROFILE.caustics);
   const sun = new THREE.SpotLight(0xe4f3ff, SUN, 0, 0.47, 0.35, 0);
   sun.position.set(6, 118, 16);
   sun.target.position.set(0, 0, -1);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(PROFILE.shadow, PROFILE.shadow);
   sun.shadow.camera.near = 50; sun.shadow.camera.far = 150;
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.5;
   sun.map = caustics.rt.texture;
@@ -490,7 +518,7 @@ export async function buildTank(scene, renderer, onProgress = () => {}) {
   const nav = buildNav([rocksGroup, shell, rubble]);
 
   // ---- glass, trims, room ----
-  const cubeRT = new THREE.WebGLCubeRenderTarget(768, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const cubeRT = new THREE.WebGLCubeRenderTarget(PROFILE.cube, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const cubeCam = new THREE.CubeCamera(1, 300, cubeRT); cubeCam.position.set(0, 22, 0);
   // back pane: dark blue painted glass with a lamp-lit haze, algae film, coralline spots and a faint reflection of the tank
   const backMat = new THREE.ShaderMaterial({

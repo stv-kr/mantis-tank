@@ -1,6 +1,6 @@
 // The mantis shrimp: procedural anatomy, materials and the animation rig.
 // Model space: total length = 1, +Z forward, +Y up, origin at the thorax/abdomen joint.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.module.min.js';
 import { P, spow, surface, tube, leaf } from './geo.js';
 import * as paint from './paint.js';
 import { clamp, lerp, damp, smoothstep, mulberry32 } from './util.js';

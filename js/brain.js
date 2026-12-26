@@ -1,5 +1,5 @@
 // Behaviour: where the animal goes and what it does. Drives the rig in mantis.js.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.module.min.js';
 import { makeFoodModel, shardGeometry, SHELL_TINT } from './props.js';
 import { TANK, BURROW, sandHeight } from './layout.js';
 import { clamp, lerp, damp, smoothstep, angDiff, mulberry32 } from './util.js';

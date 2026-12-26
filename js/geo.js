@@ -1,5 +1,5 @@
 // Procedural geometry builders used for the animal: profiles, lofted shells, tubes, leaf-shaped paddles.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.module.min.js';
 
 // Monotone cubic (PCHIP) through [[t, v], ...]; returns f(t). No overshoot, so profiles stay well behaved.
 export function P(pts) {

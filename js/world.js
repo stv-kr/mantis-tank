@@ -1,5 +1,5 @@
 // Shows the care simulation inside the tank: the animal's size and state, waste on the sand, water clarity, gear.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.module.min.js';
 import { BURROW, TANK, sandHeight, sandNormal } from './layout.js';
 import { clamp, lerp, smoothstep, mulberry32 } from './util.js';
 import { shardGeometry, SHELL_TINT } from './props.js';

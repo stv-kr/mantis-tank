@@ -56,6 +56,12 @@ export function initUI(ctx) {
     const q = ctx.quality;
     box.append(h('div', { class: 'seg' }, [['save', '절약'], ['auto', '자동'], ['max', '최고']].map(([id, name]) => h('button', { 'aria-pressed': q === id ? 'true' : 'false', text: name, onclick: () => { ctx.setQuality(id); render(); } }))));
     box.append(h('p', { class: 'sub', text: q === 'max' ? '화면의 모든 픽셀을 그려요. 끊기거나 기기가 뜨거워지면 자동으로 돌려 주세요.' : q === 'save' ? '해상도를 낮춰 배터리를 아껴요.' : '기기에 맞춰 선명하게 그리고, 끊기면 잠시 낮췄다가 여유가 생기면 다시 올려요.' }));
+    const gx = ctx.gfx;
+    if (gx) {
+      if (gx.tier > 0) box.append(h('p', { class: 'sub warn', text: `이 기기에서 화면을 그리지 못한 적이 있어 가벼운 화질로 그리고 있어요.${gx.why ? ' (' + gx.why + ')' : ''}` }),
+        h('button', { class: 'link', text: '원래 화질로 다시 시도', onclick: () => gx.reset() }));
+      box.append(h('button', { class: 'link', text: '진단 정보 보기', onclick: () => gx.showDiag() }));
+    }
     if (askReset) box.append(h('div', { class: 'confirm' }, h('span', { text: '지금 키우는 갯가재와 코인이 모두 사라져요. 정말 새로 시작할까요?' }),
       h('button', { class: 'act', text: '취소', onclick: () => { askReset = false; render(); } }), h('button', { class: 'act danger', text: '새로 시작', onclick: () => { askReset = false; ctx.reset(); } })));
     else box.append(h('button', { class: 'link', text: '새로 시작하기', onclick: () => { askReset = true; render(); } }));

@@ -20,7 +20,7 @@
   #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
   #loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; background: #04090c; text-align: center; transition: opacity 1.2s; z-index: 5; }
   #loading.gone { opacity: 0; pointer-events: none; }
-  #loading p { margin: 0; letter-spacing: 0; color: #9fb7bd; }
+  #loading p { margin: 0 20px; letter-spacing: 0; color: #9fb7bd; white-space: pre-line; overflow-wrap: anywhere; }
   #track { width: 180px; height: 3px; background: #14262c; border-radius: 2px; overflow: hidden; margin: 0 auto; }
   #bar { width: 0; height: 100%; background: #6fd0d8; transition: width .2s; }
   #ui { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; transition: opacity .8s; z-index: 3; }
@@ -73,7 +73,7 @@
   .act:disabled, .key:disabled, .opt:disabled { opacity: .38; cursor: default; }
   .toggle { width: 100%; height: 40px; margin: 4px 0 8px; border-radius: 12px; border: 1px dashed var(--line); background: none; cursor: pointer; font-size: 14px; color: var(--dim); }
   .toggle[aria-pressed="true"] { border-style: solid; border-color: var(--good); color: var(--ink); background: rgba(134,217,160,.14); }
-  .link { margin-top: 18px; padding: 8px 0; border: 0; background: none; color: var(--dim); text-decoration: underline; cursor: pointer; font-size: 13px; }
+  .link { display: block; margin-top: 18px; padding: 8px 0; border: 0; background: none; color: var(--dim); text-decoration: underline; cursor: pointer; font-size: 13px; }
   .confirm { margin-top: 16px; padding: 12px; border: 1px solid rgba(240,138,120,.5); border-radius: 12px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; font-size: 14px; }
   .confirm span { flex: 1 1 100%; }
   .quiz { text-align: center; }
@@ -117,7 +117,6 @@
   @media (max-height: 520px) and (min-width: 641px) { .key { height: 40px; } .question { font-size: 30px; } .big { margin-top: 8px; } }
   @media (prefers-reduced-motion: reduce) { #loading, #ui, #hud, .toast { transition: none; animation: none; } }
 </style>
-<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -141,6 +140,20 @@
 </aside>
 <div id="toast" aria-live="polite"></div>
 <div id="modal" hidden></div>
+<script>
+// Says why nothing appears when the page cannot start: a script that failed to load, an error while starting.
+(function () {
+  function say(t) { var el = document.getElementById('loading'), p = el && el.querySelector('p'); if (p && !el.classList.contains('gone')) p.textContent = t; }
+  window.__say = say;
+  window.addEventListener('error', function (e) {
+    var t = e.target, src = t && t.tagName === 'SCRIPT' ? String(t.src).split('/').pop() : '';
+    if (src) say('불러오지 못한 파일이 있어요: ' + src + '\n새로 고침해 주세요.');
+    else if (e.message) say('시작하지 못했어요.\n' + String(e.message).slice(0, 200));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; say('시작하지 못했어요.\n' + String(r && r.message || r).slice(0, 200)); });
+})();
+</script>
+<script nomodule>window.__say('이 브라우저는 너무 오래돼서 게임을 열 수 없어요.');</script>
 <script type="module" src="./js/main.js"></script>
 </body>
 </html>

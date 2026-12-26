@@ -1,6 +1,6 @@
 // Food models, built in centimetres around the origin so that each rests on the sand with its middle about 0.3 above it.
 // One merged, vertex-coloured mesh per item where nothing moves; the crab keeps separate legs so that it can walk.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.module.min.js';
 
 const TAU = Math.PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v));

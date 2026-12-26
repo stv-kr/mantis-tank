@@ -1,6 +1,6 @@
 // Where the animal can put its body: a map of everything solid that stands on the sand (rocks, the shell,
 // every loose stone), measured from the real meshes, plus route finding round it.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.module.min.js';
 import { TANK, BURROW, sandHeight } from './layout.js';
 import { clamp } from './util.js';
 

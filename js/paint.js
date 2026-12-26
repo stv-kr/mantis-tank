@@ -1,6 +1,6 @@
 // Procedural textures for the animal, painted once at start-up on 2D canvases.
 // Colours follow photographs of living peacock mantis shrimps (Odontodactylus scyllarus).
-import * as THREE from 'three';
+import * as THREE from '../lib/three.module.min.js';
 import { fbm, vnoise, mulberry32, clamp, smoothstep, lerp } from './util.js';
 
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];

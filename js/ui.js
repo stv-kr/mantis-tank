@@ -55,7 +55,7 @@ export function initUI(ctx) {
     box.append(head('화질'));
     const q = ctx.quality;
     box.append(h('div', { class: 'seg' }, [['save', '절약'], ['auto', '자동'], ['max', '최고']].map(([id, name]) => h('button', { 'aria-pressed': q === id ? 'true' : 'false', text: name, onclick: () => { ctx.setQuality(id); render(); } }))));
-    box.append(h('p', { class: 'sub', text: q === 'max' ? '화면의 모든 픽셀을 그려요. 끊기거나 기기가 뜨거워지면 자동으로 돌려 주세요.' : q === 'save' ? '해상도를 낮춰 배터리를 아껴요.' : '기기에 맞춰 선명하게 그리고, 끊기면 잠시 낮췄다가 여유가 생기면 다시 올려요.' }));
+    box.append(h('p', { class: 'sub', text: q === 'max' ? '화면의 모든 픽셀을 항상 초당 60번 그려요. 기기가 뜨거워지면 자동으로 돌려 주세요.' : q === 'save' ? '해상도를 낮추고 초당 30번만 그려 배터리와 발열을 아껴요.' : '기기에 맞춰 선명하게 그려요. 평소에는 초당 30번, 화면을 움직이는 동안에는 60번 그려 발열을 줄여요.' }));
     const gx = ctx.gfx;
     if (gx) {
       if (gx.tier > 0) box.append(h('p', { class: 'sub warn', text: `이 기기에서 화면을 그리지 못한 적이 있어 가벼운 화질로 그리고 있어요.${gx.why ? ' (' + gx.why + ')' : ''}` }),

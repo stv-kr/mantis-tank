@@ -20,6 +20,8 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false }); }
 catch (e) { loadEl.querySelector('p').textContent = '이 브라우저에서는 3D 화면(WebGL2)을 켤 수 없어요.\n' + (e && e.message || ''); throw e; }
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = TEST;       // the game redraws the shadow map only as often as its casters move (see frame)
+renderer.shadowMap.needsUpdate = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
@@ -51,8 +53,24 @@ function setQuality(pref) { Q.pref = pref; Q.level = 0; store.setPref('quality',
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 8, 700);
 const post = new Post(renderer, { msaa: 4 });
-gfx.attach({ renderer, post, canvas, state: () => ({ dpr: Q.dpr, msaa: Q.msaa, pref: Q.pref, level: Q.level }) });
+const pace = { ms: 33, want: 30 };       // measured time between drawn frames, and the rate asked for
+gfx.attach({ renderer, post, canvas, state: () => ({ dpr: Q.dpr, msaa: Q.msaa, pref: Q.pref, level: Q.level, fps: 1000 / pace.ms, want: pace.want }) });
 let frameNo = 0, probeAt = 3;             // frames drawn, and the frame on which the drawing is next checked
+// ---------- how often to draw ----------
+// Left running, the tank is drawn 30 times a second: half the work, and the heat, of drawing at every screen refresh.
+// While the person moves the view it is drawn 60 times a second so that the motion follows the finger.
+let touchedAt = -1e9, stirAt = -1e9, shadowN = 0, mspeed = 0;
+const mlast = new THREE.Vector3();
+const touched = () => { touchedAt = performance.now(); };
+['pointerdown', 'wheel', 'keydown'].forEach((ev) => addEventListener(ev, touched, { passive: true, capture: true }));
+addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') touched(); }, { passive: true, capture: true });
+function fpsWant(now) {
+  if (Q.pref === 'max') return 60;
+  const easing = Math.abs(view.th - view.h) > view.h * 0.004 || (!view.follow && Math.abs(view.tcx - view.cx) + Math.abs(view.tcy - view.cy) > view.h * 0.004);
+  if (Q.pref !== 'save' && (now - touchedAt < 2500 || easing)) return 60;
+  if (lightLevel < 0.15 && lightTarget < 0.5 && mantis && !mantis.visible) return 15;          // lights out and the animal asleep in its burrow
+  return 30;
+}
 
 // ---------- view state ----------
 const view = { cx: 0, cy: 21, h: 44, tcx: 0, tcy: 21, th: 44, parX: 0, parY: 0, follow: false, focus: 120, W: 1, H: 1, aspect: 1, hCover: 44, hMax: 60 };
@@ -114,6 +132,15 @@ function frame(dt) {
   applyCamera(dt, simTime);
   tank.update(simTime);
   tank.setParticleScale(view.H * Q.dpr / (2 * Math.tan(camera.fov * Math.PI / 360)));
+  if (!renderer.shadowMap.autoUpdate) {
+    // the shadow map is half of all the triangles drawn, and most of what casts into it never moves
+    if (mantis && dt > 0) { mspeed = lerp(mspeed, mantis.pos.distanceTo(mlast) / dt, 0.3); mlast.copy(mantis.pos); }
+    const out = mantis && mantis.visible;
+    // every frame when the animal is quick or filling the view, where a late shadow would show; every other frame
+    // when it ambles; a few times a second when only slow things are left
+    const every = out ? (mspeed > 5 || view.h < 14 ? 1 : 2) : performance.now() - stirAt < 12000 ? 2 : 8;
+    if (++shadowN >= every) { shadowN = 0; renderer.shadowMap.needsUpdate = true; }
+  }
   // focus on the animal when it is in frame, otherwise on whatever sits mid-screen
   let hint = -1, fu = 0.5, fv = 0.5;
   if (mantis && mantis.visible) {
@@ -190,7 +217,7 @@ function saveNow(cloud) {
   S.saved = gnow(); store.saveLocal(S); lastLocal = performance.now();
   if (cloud) { store.saveCloud(S); lastCloud = performance.now(); cloudDue = Infinity; }
 }
-function changed() { applyState(); saveNow(false); cloudDue = Math.min(cloudDue, performance.now() + 4000); }
+function changed() { stirAt = performance.now(); applyState(); saveNow(false); cloudDue = Math.min(cloudDue, performance.now() + 4000); }
 function lampToggle() {
   if (!S) return;
   if (S.gear.timer) { ui.toast('조명은 타이머가 맡고 있어요.'); return; }
@@ -206,7 +233,7 @@ function feed(kind, vita) {
   if (!G.useFood(S, kind)) return false;
   if (vita) S.inv.vita--;
   (S.pend || (S.pend = [])).push({ kind, vita: !!vita });
-  mantis.dropFood(kind); if (view.th < 20) { view.th = Math.min(view.hCover, 30); clampView(); }
+  stirAt = performance.now(); mantis.dropFood(kind); if (view.th < 20) { view.th = Math.min(view.hCover, 30); clampView(); }
   return true;
 }
 function hookMantis() {
@@ -297,15 +324,21 @@ async function boot() {
   startGame().then(() => { if (gfx.TIER > 0 && ui) ui.toast('이 기기에 맞춰 가벼운 화질로 그리고 있어요.'); }).catch((e) => console.error('game failed', e));
   const probes = [45, 150, 600];
   let last = performance.now(), ft = 16, slowT = 0, fastT = 0, lastUp = -1e9, holdUntil = 0, hold = 60000; const t0 = last;
+  let wantWas = 30;
   const loop = (now) => {
     if (now - lastTick > 2000) { lastTick = now; try { gameTick(); } catch (e) { console.error(e); } }
-    const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
-    // 'auto' picture quality: step down when frames stay slow, try a step back up after a calm spell
-    if (raw < 2 && Q.pref === 'auto' && now - t0 > 4000) {          // not while the scene is still warming up, nor after the tab was away
-      ft = lerp(ft, Math.min(raw * 1000, 200), 0.06); slowT = ft > 29 ? slowT + Math.min(raw, 0.25) : 0; fastT = ft < 19.5 ? fastT + raw : 0;
+    const want = fpsWant(now);
+    if (now - last < 1000 / want - 4) { requestAnimationFrame(loop); return; }          // not this refresh: at 30 a second, every other one
+    const raw = (now - last) / 1000, dt = Math.min(0.07, raw); last = now;
+    if (want !== wantWas) { wantWas = want; ft = 1000 / want; slowT = 0; fastT = 0; }
+    pace.want = want; if (raw < 1) pace.ms = lerp(pace.ms, raw * 1000, 0.1);
+    // 'auto' picture quality: step down when frames stay slow, try a step back up after a calm spell. Judged at the
+    // resting rate only, so that a burst of finger movement does not change the sharpness.
+    if (raw < 2 && Q.pref === 'auto' && want === 30 && now - t0 > 4000) {          // not while the scene is still warming up, nor after the tab was away
+      ft = lerp(ft, Math.min(raw * 1000, 200), 0.06); slowT = ft > 46 ? slowT + Math.min(raw, 0.25) : 0; fastT = ft < 37.5 ? fastT + raw : 0;
       if (slowT > 2.5 && Q.level < LADDER.length - 1) {
         if (now - lastUp < 20000) { holdUntil = now + hold; hold = Math.min(hold * 2, 600000); }     // the step up did not hold: wait longer before the next try
-        Q.level++; slowT = 0; fastT = 0; ft = 22; resize();
+        Q.level++; slowT = 0; fastT = 0; ft = 36; resize();
       } else if (fastT > 10 && Q.level > 0 && now > holdUntil) { Q.level--; fastT = 0; slowT = 0; lastUp = now; resize(); }
     }
     frame(dt);

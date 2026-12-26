@@ -157,6 +157,7 @@ export function diag() {
     const s = R ? R.state() : {};
     L.push(`단계 ${TIER}${WHY ? ' (' + WHY + ')' : ''} · 화질 ${s.pref || '?'} · 낮춤 ${s.level || 0}`);
     L.push(`화면 ${innerWidth}×${innerHeight} · 기기 밀도 ${(devicePixelRatio || 1).toFixed(2)} · 그리는 밀도 ${(s.dpr || 0).toFixed(2)} · MSAA ${s.msaa}`);
+    if (s.fps) L.push(`초당 그리기 약 ${Math.round(s.fps)}회 (목표 ${s.want})`);
     if (R) {
       const gl = R.renderer.getContext(), g = (readGl(), glInfo) || {};
       L.push(`그림 ${buf[0]}×${buf[1]} · 버퍼 약 ${Math.round(rtBytes(buf[0] * buf[1], s.msaa || 0) / 1e6)}MB · 텍스처 ${R.renderer.info.memory.textures}개`);

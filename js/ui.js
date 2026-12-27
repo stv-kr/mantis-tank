@@ -33,7 +33,7 @@ export function initUI(ctx) {
     h('div', { class: 'what' }, h('b', { text: title }), desc ? h('small', { text: desc }) : null),
     btnText ? h('button', { class: 'act' + (strong ? ' strong' : ''), text: btnText, disabled: off, onclick: fn }) : null);
   const head = (text) => h('h3', { text });
-  const done = (msg, kind) => { if (msg) toast(msg, kind); ctx.changed(); render(); };
+  const done = (msg, kind, snd) => { if (msg) { toast(msg, kind); if (snd) ctx.sfx(snd); } ctx.changed(); render(); };
 
   // ---------- tabs ----------
   function stateTab(S, now) {
@@ -52,6 +52,10 @@ export function initUI(ctx) {
     const next = Object.values(G.SPECIES).filter((x) => x.unlock > S.careDays).sort((x, y) => x.unlock - y.unlock)[0];
     box.append(h('p', { class: 'sub', text: `돌본 날 ${S.careDays}일` + (next ? ` · ${next.name}까지 ${next.unlock - S.careDays}일 (준비 중)` : '') }));
     box.append(h('p', { class: 'sub', text: `성장 속도 ${S.speed}배` }));
+    box.append(head('소리'));
+    const sv = ctx.sound;
+    box.append(h('div', { class: 'seg four' }, ['끄기', '작게', '보통', '크게'].map((name, i) => h('button', { 'aria-pressed': sv === i ? 'true' : 'false', text: name, onclick: () => { ctx.setSound(i); if (i) setTimeout(() => ctx.sfx('right'), 60); render(); } }))));
+    box.append(h('p', { class: 'sub', text: sv ? '물소리와 기포 소리, 먹이를 내리치는 소리가 나요. 아이폰과 아이패드는 무음 모드에서는 소리가 나지 않아요.' : '소리를 껐어요.' }));
     box.append(head('화질'));
     const q = ctx.quality;
     box.append(h('div', { class: 'seg' }, [['save', '절약'], ['auto', '자동'], ['max', '최고']].map(([id, name]) => h('button', { 'aria-pressed': q === id ? 'true' : 'false', text: name, onclick: () => { ctx.setQuality(id); render(); } }))));
@@ -95,16 +99,16 @@ export function initUI(ctx) {
     }
     const sealed = a.stage === 'sealed' || a.stage === 'pre';
     if (sealed) box.append(h('p', { class: 'sub warn', text: '탈피를 앞두고 예민해요. 물갈이나 유리 닦기는 탈피가 끝난 뒤로 미루는 편이 안전해요.' }));
-    if (S.ev.heater) box.append(row('히터 교체', '수온이 떨어지고 있어요.', `${G.GEAR.heater2.price}코인`, () => done(G.fixHeater(S, now) ? '히터를 새것으로 바꿨어요.' : ''), { off: S.coins < G.GEAR.heater2.price, strong: true }));
+    if (S.ev.heater) box.append(row('히터 교체', '수온이 떨어지고 있어요.', `${G.GEAR.heater2.price}코인`, () => done(G.fixHeater(S, now) ? '히터를 새것으로 바꿨어요.' : '', '', 'buy'), { off: S.coins < G.GEAR.heater2.price, strong: true }));
     const n = S.waste.length;
     const cnt = { food: 0, shell: 0, poop: 0 }; let oldest = -1;
     for (const x of S.waste) { cnt[x.k] = (cnt[x.k] || 0) + 1; if (x.k === 'food') oldest = Math.max(oldest, now - x.t); }
     const parts = [cnt.food && `남은 먹이 ${cnt.food}개`, cnt.shell && `껍데기 ${cnt.shell}개`, cnt.poop && `배설물 ${cnt.poop}개`].filter(Boolean).join(', ');
     const gone = oldest > 30 * G.HOUR ? ' 남은 먹이가 썩어 물을 흐리고 있어요.' : oldest > 9 * G.HOUR ? ' 남은 먹이에 곰팡이가 피었어요.' : cnt.food ? ' 남은 먹이는 하루 안에 치우는 게 좋아요.' : '';
     box.append(row('찌꺼기 치우기', n ? `${parts}가 바닥에 있어요.${gone}` : '바닥이 깨끗해요.', '치우기', () => { const c = G.clean(S, now); done(c ? `사이펀으로 찌꺼기 ${c}개를 빨아냈어요.` : ''); }, { off: !n, strong: n > 0 }));
-    box.append(row('물 채우기', S.gear.ato ? '자동 보충기가 맡고 있어요.' : w.sg > 1.0245 ? '물이 증발해 수위가 내려갔어요. 염도가 올라가요.' : w.sg > 1.0225 ? '수위가 조금 내려갔어요.' : '수위가 알맞아요.', '채우기', () => done(G.topOff(S, now) ? '민물을 채웠어요.' : '수위가 알맞아요.'), { off: !!S.gear.ato || w.sg <= 1.0225 }));
-    box.append(row('유리 닦기', w.algae > 0.5 ? '이끼가 껴서 뿌옇게 보여요.' : w.algae > 0.2 ? '이끼가 조금 끼었어요.' : '유리가 깨끗해요.', '닦기', () => done(G.scrub(S, now) ? '유리를 닦았어요.' : ''), { off: w.algae <= 0.1 }));
-    box.append(row('물갈이', `해수염 ${inv.salt || 0}회분. 두 주에 한 번이 알맞아요.`, '물 갈기', () => done(G.waterChange(S, now) ? '물을 절반쯤 갈았어요.' : ''), { off: !(inv.salt > 0) }));
+    box.append(row('물 채우기', S.gear.ato ? '자동 보충기가 맡고 있어요.' : w.sg > 1.0245 ? '물이 증발해 수위가 내려갔어요. 염도가 올라가요.' : w.sg > 1.0225 ? '수위가 조금 내려갔어요.' : '수위가 알맞아요.', '채우기', () => { const ok = G.topOff(S, now); done(ok ? '민물을 채웠어요.' : '수위가 알맞아요.', '', ok ? 'pour' : ''); }, { off: !!S.gear.ato || w.sg <= 1.0225 }));
+    box.append(row('유리 닦기', w.algae > 0.5 ? '이끼가 껴서 뿌옇게 보여요.' : w.algae > 0.2 ? '이끼가 조금 끼었어요.' : '유리가 깨끗해요.', '닦기', () => done(G.scrub(S, now) ? '유리를 닦았어요.' : '', '', 'scrub'), { off: w.algae <= 0.1 }));
+    box.append(row('물갈이', `해수염 ${inv.salt || 0}회분. 두 주에 한 번이 알맞아요.`, '물 갈기', () => done(G.waterChange(S, now) ? '물을 절반쯤 갈았어요.' : '', '', 'pour'), { off: !(inv.salt > 0) }));
     box.append(row('여과기 헹구기', w.filter > 0.7 ? '많이 막혔어요.' : w.filter > 0.4 ? '조금 막혔어요.' : w.filter > 0.15 ? '때가 조금 끼었어요.' : '깨끗해요.', '헹구기', () => done(G.cleanFilter(S, now) ? '여과기를 헹궜어요.' : ''), { off: w.filter <= 0.15 }));
     box.append(row('수질 검사', `시약 ${inv.test || 0}회분.`, '검사', () => { const r = G.testWater(S, now); done(r ? `암모니아 ${r.nh3} · 아질산염 ${r.no2} · 질산염 ${r.no3}` : ''); }, { off: !(inv.test > 0) }));
     if ((inv.carbon || 0) > 0 || S.ev.poison) box.append(row('활성탄 넣기', `활성탄 ${inv.carbon || 0}개.`, '넣기', () => done(G.useCarbon(S, now) ? '활성탄을 넣었어요.' : ''), { off: !(inv.carbon > 0) }));
@@ -123,7 +127,7 @@ export function initUI(ctx) {
   function shopTab(S, now) {
     const box = h('div', {});
     box.append(h('p', { class: 'sub', text: `가진 코인 ${S.coins}개. 구구단을 풀면 하루에 3개까지 벌 수 있어요.` }));
-    const sell = (id, item, have) => { const n = S.inv[id] || 0; return row(`${item.name}${item.qty > 1 ? ` · ${item.qty}회분` : ''}`, have ? '설치했어요. ' + item.note : item.note + (n ? ` 지금 ${n}회분 있어요.` : ''), have ? '' : `${item.price}코인`, () => done(G.buy(S, id, now) ? `${G.josa(item.name, '을', '를')} 샀어요.` : '', 'good'), { off: S.coins < item.price }); };
+    const sell = (id, item, have) => { const n = S.inv[id] || 0; return row(`${item.name}${item.qty > 1 ? ` · ${item.qty}회분` : ''}`, have ? '설치했어요. ' + item.note : item.note + (n ? ` 지금 ${n}회분 있어요.` : ''), have ? '' : `${item.price}코인`, () => done(G.buy(S, id, now) ? `${G.josa(item.name, '을', '를')} 샀어요.` : '', 'good', 'buy'), { off: S.coins < item.price }); };
     box.append(head('먹이')); for (const k in G.FOODS) box.append(sell(k, G.FOODS[k], false));
     box.append(head('소모품')); for (const k in G.SUPPLIES) box.append(sell(k, G.SUPPLIES[k], false));
     box.append(head('장비')); for (const k in G.GEAR) box.append(sell(k, G.GEAR[k], !!S.gear[k]));
@@ -133,7 +137,7 @@ export function initUI(ctx) {
       for (const k in G.DECOR) {
         const d = G.DECOR[k]; if (d.kind !== kind) continue;
         const n = D.own[k] || 0, m = D.put.filter((p) => p.id === k).length;
-        box.append(row(d.name, d.note + (n || m ? ` 보관함 ${n}개, 수조 ${m}개.` : ''), `${d.price}코인`, () => done(G.buyDecor(S, k, now) ? `${G.josa(d.name, '을', '를')} 샀어요. 꾸미기에서 놓을 수 있어요.` : '', 'good'), { off: S.coins < d.price }));
+        box.append(row(d.name, d.note + (n || m ? ` 보관함 ${n}개, 수조 ${m}개.` : ''), `${d.price}코인`, () => done(G.buyDecor(S, k, now) ? `${G.josa(d.name, '을', '를')} 샀어요. 꾸미기에서 놓을 수 있어요.` : '', 'good', 'buy'), { off: S.coins < d.price }));
       }
     }
     box.append(h('p', { class: 'sub', text: '큰 수조는 준비 중이에요.' }));
@@ -208,6 +212,7 @@ export function initUI(ctx) {
       const q = quiz.qs[quiz.i], ok = parseInt(quiz.cur, 10) === q.a * q.b, set = quiz;
       G.quizAnswer(S, ctx.now(), q, ok, quiz.wrong === 0);
       if (!ok) quiz.wrong++;
+      ctx.sfx(ok ? 'right' : 'wrong');
       if (!ok && quiz.wrong >= 3) { quiz.result = { win: false }; ctx.changed(); render(); return; }          // the answer is shown, then a fresh set
       quiz.show = { ok };
       setTimeout(() => {
@@ -217,7 +222,7 @@ export function initUI(ctx) {
           quiz.i++; quiz.wrong = 0;
           if (quiz.i >= 3) {
             quiz.i = 2; quiz.result = G.winQuiz(S, ctx.now()) || { win: true, bonus: 0, streak: 0 }; ctx.changed();
-            toast(quiz.result.bonus ? `1코인과 연속 보상 ${quiz.result.bonus}코인을 받았어요.` : '1코인을 받았어요.', 'good');
+            toast(quiz.result.bonus ? `1코인과 연속 보상 ${quiz.result.bonus}코인을 받았어요.` : '1코인을 받았어요.', 'good'); ctx.sfx(quiz.result.bonus ? 'bonus' : 'coin');
           }
         }
         render();

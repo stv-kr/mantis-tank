@@ -31,6 +31,9 @@
   #ui button[aria-pressed="true"] { background: rgba(111,208,216,.28); border-color: rgba(111,208,216,.6); }
   #ui button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   #ui button.wide { width: auto; padding: 0 16px; border-radius: 23px; }
+  #btnSound .x, #btnSound.off .on { display: none; }
+  #btnSound.off .x { display: inline; }
+  @media (max-height: 460px) { #ui { flex-wrap: wrap-reverse; justify-content: flex-end; align-content: flex-start; align-items: flex-end; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); } }
   :root { --glass: rgba(7,18,23,.82); --line: rgba(255,255,255,.13); --ink: #e8f1f2; --dim: #a5bbc0; --acc: #6fd0d8; --warn: #f0b35a; --bad: #f08a78; --good: #86d9a0; }
   button { font: inherit; color: inherit; }
   #hud { position: fixed; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: min(70vw, 560px); transition: opacity .8s; z-index: 3; }
@@ -109,6 +112,7 @@
   .opt b { display: block; } .opt small { display: block; color: var(--dim); font-size: 13px; }
   .opt[aria-pressed="true"] { border-color: rgba(111,208,216,.7); background: rgba(111,208,216,.16); }
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .seg.four { grid-template-columns: repeat(4, 1fr); }
   .seg button { height: 42px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.04); cursor: pointer; }
   .seg button[aria-pressed="true"] { border-color: rgba(111,208,216,.7); background: rgba(111,208,216,.2); font-weight: 600; }
   #petName { width: 100%; box-sizing: border-box; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: var(--ink); font: inherit; font-size: 16px; padding: 0 12px; -webkit-user-select: text; user-select: text; }
@@ -138,6 +142,7 @@
   <button id="btnIn" title="확대" aria-label="확대"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <button id="btnOut" title="축소" aria-label="축소"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
   <button id="btnLight" aria-pressed="true" title="조명" aria-label="조명 켜고 끄기"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.300 1 2.100h5c0-.8.4-1.600 1-2.100A6 6 0 0 0 12 3z"/></svg></button>
+  <button id="btnSound" aria-pressed="true" title="소리" aria-label="소리 켜고 끄기"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.2L12 5.5v13l-4.800-4H4z"/><path class="on" d="M15.500 9.200a4 4 0 0 1 0 5.600M18 6.700a7.500 7.500 0 0 1 0 10.600"/><path class="x" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
   <button id="btnFull" title="전체 화면" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </div>
 <aside id="panel" hidden aria-label="돌보기">

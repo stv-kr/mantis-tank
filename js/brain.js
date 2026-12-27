@@ -34,7 +34,7 @@ export class Brain {
     this.react = null; this.taps = []; this.look = new THREE.Vector3(); this.cam = null; this.view = null;
     this.yawBias = 0; this.meals = 0;
     this.mode = 'normal'; this.cond = { slow: 0, shy: 0 };          // set by the care simulation
-    this.judge = null; this.onAte = null; this.onRefused = null; this.onStartle = null;
+    this.judge = null; this.onAte = null; this.onRefused = null; this.onStartle = null; this.onSound = null;
     this.foodMeshes = {}; this.chips = []; this.chipMats = {}; this.foodMesh = this.makeFood('shrimp'); this.flash = this.makeFlash();
     this.setLength(rig.L);
     this.place(0, 0); rig.update(0.016, 0);
@@ -95,6 +95,7 @@ export class Brain {
     this.foodMesh = this.makeFood(kind);
     this.foodMesh.visible = true; if (this.foodMesh.parent !== this.scene) this.scene.add(this.foodMesh);
     this.foodMesh.scale.setScalar(1); this.notice = 0.5 + this.rnd() * 1.2;
+    if (this.onSound) this.onSound('plop', { x });
   }
   // the animal will not take it: leave it where it lies and tell the keeper
   refuse(why) {
@@ -253,7 +254,7 @@ export class Brain {
           const d = angDiff(this.th, Math.atan2(R.pt.x - this.x, R.pt.z - this.z));
           this.turn = damp(this.turn, clamp(d * 6, -4, 4), 10, dt); this.th += this.turn * dt;
           this.speed = damp(this.speed, R.t < 0.28 ? -13 : 0, 14, dt); this.advance(dt, this.speed);
-          if (R.strike && R.t > 0.7 && !R.done) { r.strike(); R.done = true; }
+          if (R.strike && R.t > 0.7 && !R.done) { r.strike(); R.done = true; if (this.onSound) this.onSound('glass', { x: this.x }); }
           if (R.t > 2.1) { this.react = null; if (this.state === 'roam' || this.state === 'pause') { this.plan = []; this.hurry = true; this.go('goHome'); } }
           return T;
         }
@@ -327,6 +328,7 @@ export class Brain {
           this.struck = true; r.strike(); f.done++;
           const fx = Math.sin(this.th), fz = Math.cos(this.th), last = f.done >= f.hits; f.kick = last ? 1 : 0.35; f.kx = fx; f.kz = fz;
           this.flash.position.set(f.x, f.y + 0.2, f.z); this.flash.userData.t = 0; this.burst(f.x, f.y + 0.15, f.z, f.kind, last ? 7 : 2);
+          if (this.onSound) this.onSound('strike', { x: f.x, hard: f.hits > 1, last });
         }
         if (this.struck && f.done < f.hits && this.stateT > 0.95) {           // hard shells take several blows
           if (Math.hypot(f.x - this.x, f.z - this.z) > this.head + 1.3) { this.go('toFood'); break; }

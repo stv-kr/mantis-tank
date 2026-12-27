@@ -173,6 +173,7 @@ export class World {
     const gone = []; for (const [id, g] of this.items) if (!seen.has(id)) { gone.push(g); this.items.delete(id); }
     const swept = gone.length > 0 && S.swept !== this.sweptSeen && !this.quiet;
     this.sweptSeen = S.swept;
+    if (swept && this.onSound) this.onSound('siphon', { x: gone[0].position.x });
     if (swept) { gone.sort((p, q) => p.position.x - q.position.x); this.job = { list: gone.slice(0, 14), i: -1, t: 0, x: gone[0].position.x, z: gone[0].position.z, y: 46 }; for (const g of gone.slice(14)) this.group.remove(g); }
     else for (const g of gone) this.group.remove(g);
     this.quiet = false;

@@ -9,6 +9,7 @@ import { World } from './world.js';
 import { initUI } from './ui.js';
 import * as gfx from './gfx.js';
 import { DecorSet, makeDecor, disposeDecor, whyNot, footprint as decorFoot, decorTime } from './decor.js';
+import { audio } from './audio.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -294,7 +295,7 @@ function placeEnd(ok) {
   if (ok && !P.why && S) {
     if (P.n) G.moveDecor(S, P.n, P.x, P.z, P.r); else G.putDecor(S, P.id, P.x, P.z, P.r, gnow());
     view.tcx = P.x; clampView();          // back in the usual view, with the piece in sight
-    changed(); ui.toast(P.n ? '장식을 옮겼어요.' : `${G.josa(G.DECOR[P.id].name, '을', '를')} 놓았어요.`, 'good');
+    changed(); sfx('thud', { x: P.x }); ui.toast(P.n ? '장식을 옮겼어요.' : `${G.josa(G.DECOR[P.id].name, '을', '를')} 놓았어요.`, 'good');
   } else { applyState(); if (S) ui.show('decor'); }          // a piece that was being moved goes back to where it stood
   ui.render();
 }
@@ -309,6 +310,10 @@ function bindUI() {
   on('placeNo', () => placeEnd(false));
   on('btnOut', () => zoomAt(view.W / 2, view.H / 2, 1 / 0.7));
   on('btnLight', () => { if (S) return lampToggle(); lightTarget = lightTarget > 0.5 ? 0 : 1; document.getElementById('btnLight').setAttribute('aria-pressed', lightTarget > 0.5 ? 'true' : 'false'); });
+  const snd = document.getElementById('btnSound'), sndShow = (lv) => { if (snd) { snd.setAttribute('aria-pressed', lv ? 'true' : 'false'); snd.classList.toggle('off', !lv); } };
+  on('btnSound', () => audio.toggle()); audio.watch(sndShow); sndShow(audio.level);
+  // browsers only start sound from a touch, a click or a key
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => addEventListener(ev, audio.unlock, { capture: true, passive: true }));
   on('btnFull', () => { const el = document.documentElement; try { (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {}); } catch (_) {} });
   let hideT = 0; const ui = document.getElementById('ui');
   const wake = () => { ui.classList.remove('idle'); clearTimeout(hideT); hideT = setTimeout(() => ui.classList.add('idle'), 6000); };
@@ -318,7 +323,12 @@ function bindUI() {
 // ---------- care game: state, saving, and its links to the animal and the tank ----------
 let S = null, world = null, ui = null, clockSkew = 0, lastTick = 0, lastLocal = 0, lastCloud = 0, cloudDue = Infinity, lastPane = 0, loadedStamp = 0, wasReset = false;
 const gnow = () => Date.now() + clockSkew;
-function applyState() { if (!S) return; if (world) world.sync(S, gnow()); if (decorSet) decorSet.sync(G.decorOf(S).put, () => { if (mantis) mantis.route = null; }); lightTarget = G.lampOn(S, gnow()) ? 1 : 0; }
+// sound: where a thing is across the picture sets which side it is heard from, and a closer view brings it nearer
+function sfx(name, o = {}) {
+  const p = { ...o }; if (o.x !== undefined) { p.pan = clamp((o.x - view.cx) / (view.h * view.aspect * 0.5), -1, 1) * 0.6; p.gain = (o.gain === undefined ? 1 : o.gain) * clamp(Math.sqrt(44 / view.h), 0.75, 1.25); }
+  audio.play(name, p);
+}
+function applyState() { if (!S) return; audio.setScene({ flow: S.ev && S.ev.power ? 0 : 1, air: !!(S.gear && S.gear.air) }); if (world) world.sync(S, gnow()); if (decorSet) decorSet.sync(G.decorOf(S).put, () => { if (mantis) mantis.route = null; }); lightTarget = G.lampOn(S, gnow()) ? 1 : 0; }
 function saveNow(cloud) {
   if (!S || TEST) return;
   S.saved = gnow(); store.saveLocal(S); lastLocal = performance.now();
@@ -353,6 +363,8 @@ function hookMantis() {
     sayNew(n0, l0); changed(); ui.render();
   };
   mantis.onStartle = (k) => { if (S) G.disturb(S, k); };
+  // soft food gives under the blow; a shell answers with a crack, loudest when it breaks
+  mantis.onSound = (name, o) => { if (name !== 'strike') sfx(name, o); else if (!o.hard) sfx('strike', { x: o.x, gain: 0.4, lp: 1700 }); else sfx(o.last ? 'crack' : 'strike', { x: o.x }); };
 }
 function adopt(s) {
   S = s; if (!S.pend) S.pend = [];
@@ -377,6 +389,7 @@ function gameTick() {
 const ctx = {
   get S() { return S; }, now: gnow, changed, feed, lampToggle,
   get quality() { return Q.pref; }, setQuality, fragile: store.saveIsFragile(),
+  sfx, get sound() { return audio.level; }, setSound(n) { audio.setLevel(n); },
   gfx: { tier: gfx.TIER, why: gfx.WHY, showDiag: gfx.showDiag, reset: gfx.resetTier },
   placeDecor(id) { placeStart(id, 0); },
   moveDecor(n) { const p = S && G.decorOf(S).put.find((q) => q.n === n); if (p) placeStart(p.id, n); },
@@ -386,7 +399,7 @@ const ctx = {
 };
 async function startGame() {
   ui = initUI(ctx);
-  if (mantis) { world = new World(scene, tank, mantis); hookMantis(); }
+  if (mantis) { world = new World(scene, tank, mantis); world.onSound = (name, o) => sfx(name, { ...o, delay: 0.5 }); hookMantis(); }
   decorSet = new DecorSet(tank);
   if (TEST) { adopt(G.newGame({ now: gnow(), speed: 2, name: '테스트' })); return; }
   store.hotWatch(() => S);
@@ -418,7 +431,7 @@ async function boot() {
   loadEl.classList.add('gone');
   if (TEST) {
     loadEl.remove(); if (!params.has('ui')) { document.getElementById('ui').style.display = 'none'; document.getElementById('hud').style.display = 'none'; }
-    if (GAME) { await startGame(); window.__game = { G, get S() { return S; }, set S(v) { adopt(v); }, get ui() { return ui; }, get world() { return world; }, tick: gameTick, skip(ms) { clockSkew += ms; gameTick(); }, changed, ctx, get decorSet() { return decorSet; }, place: { start: placeStart, move: placeMove, end: placeEnd, sandAt, whyNot, get now() { return placing; } } }; }
+    if (GAME) { await startGame(); window.__game = { G, audio, get S() { return S; }, set S(v) { adopt(v); }, get ui() { return ui; }, get world() { return world; }, tick: gameTick, skip(ms) { clockSkew += ms; gameTick(); }, changed, ctx, get decorSet() { return decorSet; }, place: { start: placeStart, move: placeMove, end: placeEnd, sandAt, whyNot, get now() { return placing; } } }; }
     window.__api = { view, camera, scene, tank, renderer, THREE, get mantis() { return mantis; }, clampView,
       step(dt, n = 1) { for (let i = 0; i < n; i++) { simTime += dt; if (mantis) mantis.update(dt, simTime, { camera, view, light: lightLevel }); } },
       draw(dt = 0.016) { view.h = view.th; view.cx = view.tcx; view.cy = view.tcy; frame(dt); },

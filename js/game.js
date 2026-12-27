@@ -87,7 +87,7 @@ export function newGame({ now = Date.now(), speed = 2, name = '', species = 'pea
   const S = {
     v: 1, born: now, t: now, seen: now, saved: now, speed, name, species,
     coins: 5, inv: { shrimp: 6, snail: 2, salt: 2 }, gear: {},
-    quiz: { day: '', tries: 0, miss: {} }, careDays: 0, careDay: '',
+    quiz: { day: '', wins: 0, miss: {}, streak: 0, last: '' }, careDays: 0, careDay: '',
     a: { len: 6, full: 0.55, health: 1, stress: 0.15, fun: 0.6, nutri: 0.6, molt: 0, stage: 'none', stageT: 0, risk: 0, molts: 0, claw: 0, disease: 0, starve: 0, vita: 0,
       tastes, bored: {}, known: {}, meals: [], digest: [], care: 0, flags: {} },
     w: { nh3: 0.01, no2: 0.02, no3: 4, sg: 1.022, temp: 26, algae: 0.04, filter: 0.08, lamp: true, test: null },
@@ -382,12 +382,27 @@ export function takeDecor(S, n, t) {
 }
 const decorCount = (S, key) => { let n = 0; for (const p of (S.decor && S.decor.put) || []) if (DECOR[p.id] && (!key || DECOR[p.id][key])) n++; return n; };
 
-// ---------- times-table quiz: three questions, all right = one coin, three tries a day ----------
-export function quizLeft(S, t) { return S.quiz.day === dayKey(t) ? Math.max(0, 3 - S.quiz.tries) : 3; }
+// ---------- times-table quiz: three questions, all right = one coin, three coins a day ----------
+// A wrong answer costs nothing: only a finished set uses one of the day's three. Each question takes three answers at most;
+// a third wrong one sends the keeper back to a fresh set (the panel does that). Days in a row with a finished set earn extra.
+const dayBefore = (t) => { const d = new Date(t); d.setDate(d.getDate() - 1); return dayKey(d.getTime()); };
+function quizOf(S, t) {
+  const q = S.quiz;
+  if (q.wins === undefined) { q.wins = 0; delete q.tries; }          // a save from before the rule changed: tries that failed had been counted, so the day starts over once
+  if (q.streak === undefined) { q.streak = 0; q.last = ''; }
+  if (q.day !== dayKey(t)) { q.day = dayKey(t); q.wins = 0; }
+  return q;
+}
+export function quizLeft(S, t) { const q = S.quiz; return q.day === dayKey(t) && q.wins !== undefined ? Math.max(0, 3 - q.wins) : 3; }
+/** extra coins on the n-th day in a row: 3 on the 5th, 5 on the 10th, 3 on the 15th, 5 on the 20th, and so on */
+export const streakBonus = (n) => (n > 0 && n % 5 === 0 ? (n % 10 === 0 ? 5 : 3) : 0);
+/** days: days in a row as it stands now (0 once a day was missed); today: a set was finished today; next/bonus: the coming reward day */
+export function streakInfo(S, t) {
+  const q = S.quiz, d = dayKey(t), days = q.streak && (q.last === d || q.last === dayBefore(t)) ? q.streak : 0, next = (Math.floor(days / 5) + 1) * 5;
+  return { days, today: q.last === d, next, bonus: streakBonus(next) };
+}
 export function startQuiz(S, t, rnd = Math.random) {
   if (quizLeft(S, t) <= 0) return null;
-  if (S.quiz.day !== dayKey(t)) { S.quiz.day = dayKey(t); S.quiz.tries = 0; }
-  S.quiz.tries++;
   const qs = [];
   while (qs.length < 3) {
     // tables that went wrong before come up a little more often
@@ -398,12 +413,23 @@ export function startQuiz(S, t, rnd = Math.random) {
   }
   return qs;
 }
-export function endQuiz(S, t, qs, answers) {
-  let right = 0;
-  qs.forEach((q, i) => { const ok = answers[i] === q.a * q.b; if (ok) { right++; if (S.quiz.miss[q.a] > 0) S.quiz.miss[q.a]--; } else S.quiz.miss[q.a] = Math.min(4, (S.quiz.miss[q.a] || 0) + 1); });
-  const win = right === 3; if (win) { S.coins++; note(S, t, 'coin', '구구단 세 문제를 모두 맞혀 1코인을 받았어요.'); }
+/** one answer to one question. first: it was the first answer given to it */
+export function quizAnswer(S, t, q, ok, first) {
+  if (!ok) S.quiz.miss[q.a] = Math.min(4, (S.quiz.miss[q.a] || 0) + 1); else if (first && S.quiz.miss[q.a] > 0) S.quiz.miss[q.a]--;
   care(S, t);
-  return { right, win };
+}
+/** all three were answered: the coin, the day's count, and the days in a row */
+export function winQuiz(S, t) {
+  const q = quizOf(S, t); if (q.wins >= 3) return null;
+  q.wins++; S.coins++; note(S, t, 'coin', '구구단 세 문제를 모두 맞혀 1코인을 받았어요.');
+  let bonus = 0; const d = dayKey(t);
+  if (q.last !== d) {
+    q.streak = q.last === dayBefore(t) ? q.streak + 1 : 1; q.last = d;
+    bonus = streakBonus(q.streak);
+    if (bonus) { S.coins += bonus; note(S, t, 'coin', `${q.streak}일 연속으로 구구단을 풀어 ${bonus}코인을 더 받았어요.`); }
+  }
+  care(S, t);
+  return { win: true, bonus, streak: q.streak };
 }
 
 // ---------- what the keeper can see without instruments ----------

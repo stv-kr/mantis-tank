@@ -158,43 +158,71 @@ export function initUI(ctx) {
     return box;
   }
 
+  function streakLine(S, now) {
+    const k = G.streakInfo(S, now), left = k.next - k.days;
+    const head = k.days ? `${k.days}일 연속으로 풀었어요.` + (k.today ? '' : ' 오늘도 풀면 기록이 이어져요.') : '매일 풀면 연속 기록이 쌓여요.';
+    return `${head} ${k.next}일째에 ${k.bonus}코인을 더 받아요` + (k.days ? ` (${left}일 남음).` : '.');
+  }
   function quizTab(S, now) {
     const box = h('div', { class: 'quiz' });
     const left = G.quizLeft(S, now);
     if (!quiz) {
-      box.append(h('p', { class: 'sub', text: '구구단 세 문제를 모두 맞히면 1코인을 받아요. 하루에 세 번까지 풀 수 있고, 틀려도 한 번으로 세요.' }));
+      box.append(h('p', { class: 'sub', text: '구구단 세 문제를 모두 맞히면 1코인을 받아요. 하루에 세 번까지 받을 수 있고, 틀려도 횟수는 줄지 않아요. 한 문제에 세 번까지 답할 수 있고, 세 번 틀리면 새 문제 셋으로 처음부터 다시 풀어요.' }));
       box.append(h('p', { class: 'big', text: left ? `오늘 ${left}번 남았어요` : '오늘은 다 풀었어요' }));
-      box.append(h('button', { class: 'act strong wide', text: left ? '시작' : '내일 다시 만나요', disabled: !left, onclick: () => { const qs = G.startQuiz(S, now); if (qs) { quiz = { qs, i: 0, ans: [], cur: '', show: null }; ctx.changed(); render(); } } }));
+      box.append(h('p', { class: 'streak', text: streakLine(S, now) }));
+      box.append(h('button', { class: 'act strong wide', text: left ? '시작' : '내일 다시 만나요', disabled: !left, onclick: () => newSet() }));
       return box;
     }
     if (quiz.result) {
       const r = quiz.result;
-      box.append(h('p', { class: 'big', text: r.win ? '모두 맞혔어요. 1코인!' : `${r.right}문제 맞혔어요` }));
-      box.append(h('ul', { class: 'review' }, quiz.qs.map((q, i) => h('li', { class: quiz.ans[i] === q.a * q.b ? 'ok' : 'no', text: `${q.a} × ${q.b} = ${q.a * q.b}` + (quiz.ans[i] === q.a * q.b ? '' : ` (내 답 ${Number.isNaN(quiz.ans[i]) ? '없음' : quiz.ans[i]})`) }))));
-      box.append(h('button', { class: 'act strong wide', text: G.quizLeft(S, now) ? '한 번 더' : '닫기', onclick: () => { quiz = null; render(); } }));
+      if (r.win) {
+        box.append(h('p', { class: 'big', text: '모두 맞혔어요. 1코인!' }));
+        if (r.bonus) box.append(h('p', { class: 'bonus', text: `${r.streak}일 연속! ${r.bonus}코인을 더 받았어요.` }));
+        box.append(h('ul', { class: 'review' }, quiz.qs.map((q) => h('li', { class: 'ok', text: `${q.a} × ${q.b} = ${q.a * q.b}` }))));
+        box.append(h('p', { class: 'streak', text: streakLine(S, now) }));
+        box.append(h('button', { class: 'act strong wide', text: left ? '한 번 더' : '닫기', onclick: () => { quiz = null; render(); } }));
+      } else {
+        const q = quiz.qs[quiz.i];
+        box.append(h('p', { class: 'big', text: '세 번 틀렸어요' }));
+        box.append(h('ul', { class: 'review' }, h('li', { class: 'no', text: `${q.a} × ${q.b} = ${q.a * q.b}` })));
+        box.append(h('p', { class: 'sub', text: '횟수는 줄지 않았어요. 새 문제 셋으로 처음부터 다시 풀어요.' }));
+        box.append(h('button', { class: 'act strong wide', text: '새 문제로 다시 풀기', onclick: () => newSet() }));
+      }
       return box;
     }
     const q = quiz.qs[quiz.i];
     box.append(h('p', { class: 'sub', text: `${quiz.i + 1} / 3` }));
     box.append(h('p', { class: 'question', 'aria-live': 'polite' }, `${q.a} × ${q.b} = `, h('b', { class: quiz.show ? (quiz.show.ok ? 'ok' : 'no') : '', text: quiz.cur || '?' })));
-    box.append(h('p', { class: 'feedback', text: quiz.show ? (quiz.show.ok ? '맞았어요!' : `아쉬워요. 정답은 ${q.a * q.b}`) : '\u00a0' }));
+    box.append(h('p', { class: 'feedback', text: quiz.show ? (quiz.show.ok ? '맞았어요!' : `아쉬워요. 다시 해 보세요. 기회가 ${3 - quiz.wrong}번 남았어요.`) : quiz.wrong ? `남은 기회 ${3 - quiz.wrong}번` : '\u00a0' }));
     const pad = h('div', { class: 'pad' });
     for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '지움', '0', '확인']) pad.append(h('button', { class: 'key' + (k === '확인' ? ' go' : ''), text: k, disabled: !!quiz.show, onclick: () => press(k) }));
     box.append(pad);
     return box;
   }
+  function newSet() { const S = ctx.S, qs = S && G.startQuiz(S, ctx.now()); quiz = qs ? { qs, i: 0, cur: '', show: null, wrong: 0, result: null } : null; render(); }
   function press(k) {
     const S = ctx.S; if (!quiz || quiz.result || quiz.show) return;
     if (k === '지움') quiz.cur = quiz.cur.slice(0, -1);
     else if (k === '확인') {
       if (!quiz.cur) return;
-      const q = quiz.qs[quiz.i], v = parseInt(quiz.cur, 10); quiz.ans.push(v); quiz.show = { ok: v === q.a * q.b };
+      const q = quiz.qs[quiz.i], ok = parseInt(quiz.cur, 10) === q.a * q.b, set = quiz;
+      G.quizAnswer(S, ctx.now(), q, ok, quiz.wrong === 0);
+      if (!ok) quiz.wrong++;
+      if (!ok && quiz.wrong >= 3) { quiz.result = { win: false }; ctx.changed(); render(); return; }          // the answer is shown, then a fresh set
+      quiz.show = { ok };
       setTimeout(() => {
-        if (!quiz) return;
-        quiz.show = null; quiz.cur = ''; quiz.i++;
-        if (quiz.i >= 3) { quiz.result = G.endQuiz(S, ctx.now(), quiz.qs, quiz.ans); ctx.changed(); if (quiz.result.win) toast('1코인을 받았어요.', 'good'); }
+        if (quiz !== set) return;
+        quiz.show = null; quiz.cur = '';
+        if (ok) {
+          quiz.i++; quiz.wrong = 0;
+          if (quiz.i >= 3) {
+            quiz.i = 2; quiz.result = G.winQuiz(S, ctx.now()) || { win: true, bonus: 0, streak: 0 }; ctx.changed();
+            toast(quiz.result.bonus ? `1코인과 연속 보상 ${quiz.result.bonus}코인을 받았어요.` : '1코인을 받았어요.', 'good');
+          }
+        }
         render();
-      }, quiz.show.ok ? 700 : 1700);
+      }, ok ? 700 : 1300);
+      if (!ok) ctx.changed();
     } else if (quiz.cur.length < 2) quiz.cur += k;
     render();
   }

@@ -431,7 +431,7 @@ async function boot() {
   loadEl.classList.add('gone');
   if (TEST) {
     loadEl.remove(); if (!params.has('ui')) { document.getElementById('ui').style.display = 'none'; document.getElementById('hud').style.display = 'none'; }
-    if (GAME) { await startGame(); window.__game = { G, audio, get S() { return S; }, set S(v) { adopt(v); }, get ui() { return ui; }, get world() { return world; }, tick: gameTick, skip(ms) { clockSkew += ms; gameTick(); }, changed, ctx, get decorSet() { return decorSet; }, place: { start: placeStart, move: placeMove, end: placeEnd, sandAt, whyNot, get now() { return placing; } } }; }
+    if (GAME) { await startGame(); audio.preload(); window.__game = { G, audio, get S() { return S; }, set S(v) { adopt(v); }, get ui() { return ui; }, get world() { return world; }, tick: gameTick, skip(ms) { clockSkew += ms; gameTick(); }, changed, ctx, get decorSet() { return decorSet; }, place: { start: placeStart, move: placeMove, end: placeEnd, sandAt, whyNot, get now() { return placing; } } }; }
     window.__api = { view, camera, scene, tank, renderer, THREE, get mantis() { return mantis; }, clampView,
       step(dt, n = 1) { for (let i = 0; i < n; i++) { simTime += dt; if (mantis) mantis.update(dt, simTime, { camera, view, light: lightLevel }); } },
       draw(dt = 0.016) { view.h = view.th; view.cx = view.tcx; view.cy = view.tcy; frame(dt); },
@@ -445,7 +445,7 @@ async function boot() {
     window.__ready = true;
     return;
   }
-  startGame().then(() => { if (gfx.TIER > 0 && ui) ui.toast('이 기기에 맞춰 가벼운 화질로 그리고 있어요.'); }).catch((e) => console.error('game failed', e));
+  startGame().then(() => { audio.preload(); if (gfx.TIER > 0 && ui) ui.toast('이 기기에 맞춰 가벼운 화질로 그리고 있어요.'); }).catch((e) => console.error('game failed', e));
   const probes = [45, 150, 600];
   let last = performance.now(), ft = 16, slowT = 0, fastT = 0, lastUp = -1e9, holdUntil = 0, hold = 60000; const t0 = last;
   let wantWas = 30;

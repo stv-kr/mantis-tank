@@ -1,4 +1,5 @@
-// Sound. Everything heard is made here the first time sound starts: there are no recordings to download.
+// Sound. The water, the blows and the care sounds are short recordings (assets/sounds.js); every one of them can also be made here,
+// and is, when the recordings don't arrive. The panel's bells are always made here.
 // Water is a sum of single bubbles. Each rings at a pitch set by its size and climbs a little as it nears the surface
 // (after K. van den Doel, "Physically based models for liquid sounds", 2005). The blows are clicks with the short ring of what was hit.
 // Browsers only let sound start from a touch or a key, so nothing plays before the first one.
@@ -168,11 +169,17 @@ const SHOTS = {
 /** every sound as plain samples at sample rate sr, for checking them without a browser */
 export function synth(sr) { const out = { loops: {}, shots: {} }; for (const k in LOOPS) out.loops[k] = LOOPS[k](sr); for (const k in SHOTS) out.shots[k] = SHOTS[k](sr); return out; }
 // how loud each sits in the mix
-const BED = { trickle: 0.9, blub: 0.75, hum: 0.8 };
-const MIX = { strike: 0.8, crack: 0.9, glass: 1, plop: 0.75, siphon: 0.6, pour: 0.7, scrub: 0.5, thud: 0.55, coin: 0.5, bonus: 0.55, right: 0.4, wrong: 0.4, buy: 0.4 };
+const MIX = { strike: 0.8, crack: 0.9, glass: 1, plop: 0.75, siphon: 0.6, pour: 0.55, scrub: 0.5, thud: 0.55, coin: 0.5, bonus: 0.55, right: 0.4, wrong: 0.4, buy: 0.4 };
+const BELLS = ['coin', 'bonus', 'right', 'wrong', 'buy'];          // the panel's own sounds are always made here
+// a recorded crack or knock is the thing giving way; the blow itself is laid under it
+const UNDER = { crack: ['strike', 0.9], glass: ['strike', 0.55] };
+
+// ---------- the recorded sounds (assets/sounds.js), fetched once and used in place of the made ones when they arrive ----------
+let pack = null, packWait = null;
+function fetchPack() { if (!packWait) packWait = import('../assets/sounds.js').then((m) => (pack = m.default), () => null); return packWait; }
 
 // ---------- playing ----------
-let ac = null, master = null, built = false, building = false, level = 2, lastOn = 2, bufs = {}, beds = {}, scene = { flow: 1, air: false }, watchers = [];
+let ac = null, master = null, built = false, building = false, level = 2, lastOn = 2, bufs = {}, rec = {}, beds = {}, scene = { flow: 1, air: false }, watchers = [];
 try { const v = localStorage.getItem(KEY); if (v !== null && /^[0-3]$/.test(v)) level = +v; } catch (_) { /* private mode: the choice just isn't kept */ }
 if (level) lastOn = level;
 
@@ -185,19 +192,39 @@ function context() {
   master.connect(comp); comp.connect(ac.destination);
   return ac;
 }
-function build() {
-  // one sound per turn of the event loop, so that the picture doesn't stall while they are made
-  const sr = ac.sampleRate, jobs = [];
-  const keep = (chans) => { const b = ac.createBuffer(chans.length, chans[0].length, sr); chans.forEach((c, i) => b.getChannelData(i).set(c)); return b; };
-  for (const k in LOOPS) jobs.push(() => { bufs[k] = keep(LOOPS[k](sr)); });
-  for (const k in SHOTS) jobs.push(() => { bufs[k] = SHOTS[k](sr).map((x) => keep([x])); });
-  const step = () => { const j = jobs.shift(); if (j) { try { j(); } catch (e) { console.error('sound', e); } setTimeout(step, 0); } else { built = true; building = false; startBeds(); } };
-  step();
+function decode(b64) {
+  const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new Promise((res, rej) => { const p = ac.decodeAudioData(u.buffer, res, rej); if (p && p.catch) p.catch(rej); });          // older Safari only knows the callbacks
+}
+// where a decoded sound really begins: MP3 decoders leave a short silence in front, which would make a blow land late
+function lead(b) {
+  const x = b.getChannelData(0); let pk = 0; for (let i = 0; i < x.length; i++) pk = Math.max(pk, Math.abs(x[i]));
+  let i = 0; while (i < x.length && Math.abs(x[i]) < pk * 0.03) i++;
+  return Math.max(0, i / b.sampleRate - 0.002);
+}
+async function build() {
+  const sr = ac.sampleRate, turn = () => new Promise((r) => setTimeout(r, 0));          // one sound per turn of the event loop, so that the picture doesn't stall
+  const keep = (chans) => { const b = ac.createBuffer(chans.length, chans[0].length, sr); chans.forEach((c, i) => b.getChannelData(i).set(c)); return { b, at: 0, loop: null }; };
+  const make = async (k) => { try { bufs[k] = SHOTS[k](sr).map((x) => keep([x])); } catch (e) { console.error('sound', e); } await turn(); };
+  for (const k of BELLS) await make(k);
+  let got = null;
+  try { got = await Promise.race([fetchPack(), new Promise((r) => setTimeout(() => r(null), 8000))]); } catch (_) { got = null; }
+  if (got) for (const k in got) {
+    try { const list = []; for (const it of got[k]) { const b = await decode(it.d); list.push({ b, at: it.loop ? 0 : lead(b), loop: it.loop || null }); } bufs[k] = list; rec[k] = true; } catch (_) { /* made below instead */ }
+  }
+  for (const k in SHOTS) if (!bufs[k]) await make(k);
+  if (!(rec.water && rec.bubbles)) for (const k in LOOPS) { try { bufs[k] = [keep(LOOPS[k](sr))]; } catch (e) { console.error('sound', e); } await turn(); }
+  built = true; building = false; startBeds();
 }
 function startBeds() {
-  for (const name of ['trickle', 'blub', 'hum']) {
-    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = bufs[name]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(master); s.start();
-    beds[name] = g;
+  // flow: the filter's water. air: bubbles. hum: the room (only with the made set; a recording has its own)
+  const set = rec.water && rec.bubbles ? [['flow', 'water', 1.1], ['air', 'bubbles', 0.6]] : [['flow', 'trickle', 0.9], ['air', 'blub', 0.75], ['hum', 'hum', 0.8]];
+  for (const [role, name, gain] of set) {
+    const it = bufs[name] && bufs[name][0]; if (!it) continue;
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = it.b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(master);
+    // a recorded loop repeats only its middle; the file carries a little of the far end on each side, so the join holds wherever the decoder put the start
+    if (it.loop) { s.loopStart = it.loop[0]; s.loopEnd = it.loop[1]; s.start(0, it.loop[0]); } else s.start();
+    beds[role] = { g, gain };
   }
   setScene(scene, 0.01);
   master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(0, ac.currentTime); master.gain.linearRampToValueAtTime(LEVELS[level], ac.currentTime + 1.6);          // the water comes up gently
@@ -205,28 +232,28 @@ function startBeds() {
 /** flow: 1 while the pump runs, 0 in a power cut. air: the battery bubbler is fitted (it comes on when the power goes) */
 function setScene(o, tc = 0.8) {
   scene = { ...scene, ...o }; if (!built) return;
-  const t = ac.currentTime, f = scene.flow;
-  beds.trickle.gain.setTargetAtTime(BED.trickle * f, t, tc); beds.hum.gain.setTargetAtTime(BED.hum * (0.25 + 0.75 * f), t, tc);
-  beds.blub.gain.setTargetAtTime(BED.blub * (f ? 1 : scene.air ? 1.5 : 0), t, tc);
+  const t = ac.currentTime, f = scene.flow, to = (bed, k) => { if (bed) bed.g.gain.setTargetAtTime(bed.gain * k, t, tc); };
+  to(beds.flow, f); to(beds.hum, 0.25 + 0.75 * f); to(beds.air, f ? 1 : scene.air ? 1.5 : 0);
 }
 /** call from any touch or key: starts the sound if it is wanted and not yet running */
 function unlock() {
   if (!level) return;
   if (!context()) return;
   if (ac.state !== 'running' && !(typeof document !== 'undefined' && document.hidden)) { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); }
-  if (!built && !building) { building = true; setTimeout(build, 0); }
+  if (!built && !building) { building = true; build(); }
 }
 /** name: one of MIX. o: { gain, pan (-1 left .. 1 right), rate, lp (Hz: muffle), delay (s) } */
 function play(name, o = {}) {
   if (!level || !built || !ac || ac.state !== 'running') return;
   const list = bufs[name]; if (!list || !list.length) return;
-  const s = ac.createBufferSource(); s.buffer = list[Math.floor(Math.random() * list.length)];
+  if (rec[name] && UNDER[name]) play(UNDER[name][0], { ...o, gain: (o.gain === undefined ? 1 : o.gain) * UNDER[name][1] });
+  const it = list[Math.floor(Math.random() * list.length)], s = ac.createBufferSource(); s.buffer = it.b;
   s.playbackRate.value = (o.rate || 1) * (1 + (Math.random() - 0.5) * (o.vary === undefined ? 0.07 : o.vary));
   let node = s;
   if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; node.connect(f); node = f; }
   const g = ac.createGain(); g.gain.value = (MIX[name] || 0.5) * (o.gain === undefined ? 1 : o.gain); node.connect(g); node = g;
   if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(o.pan, -1, 1); node.connect(p); node = p; }
-  node.connect(master); s.start(ac.currentTime + (o.delay || 0));
+  node.connect(master); s.start(ac.currentTime + (o.delay || 0), it.at);
 }
 /** 0 off, 1 quiet, 2 normal, 3 loud. Call from a touch or a key when turning it on. */
 function setLevel(n) {
@@ -243,8 +270,10 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 
 export const audio = {
   unlock, play, setLevel, setScene,
+  /** fetch the recorded sounds ahead of the first touch, when sound is wanted */
+  preload() { if (level) fetchPack(); },
   get level() { return level; },
   toggle() { setLevel(level ? 0 : lastOn); return level; },
   watch(fn) { watchers.push(fn); },
-  get state() { return { level, built, running: !!ac && ac.state === 'running', rate: ac ? ac.sampleRate : 0, flow: scene.flow, air: scene.air }; },
+  get state() { return { level, built, running: !!ac && ac.state === 'running', rate: ac ? ac.sampleRate : 0, flow: scene.flow, air: scene.air, recorded: Object.keys(rec) }; },
 };

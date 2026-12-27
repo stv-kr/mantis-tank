@@ -12,7 +12,7 @@ function h(tag, attrs = {}, ...kids) {
   for (const c of kids.flat(3)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
   return e;
 }
-const TABS = [['state', '상태'], ['food', '먹이'], ['care', '관리'], ['shop', '상점'], ['quiz', '구구단'], ['log', '일지']];
+const TABS = [['state', '상태'], ['food', '먹이'], ['care', '관리'], ['decor', '꾸미기'], ['shop', '상점'], ['quiz', '구구단'], ['log', '일지']];
 const fmtTime = (t) => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const ago = (ms) => { const m = Math.round(ms / 60000); if (m < 1) return '방금'; if (m < 60) return `${m}분 전`; const hr = Math.round(m / 60); if (hr < 24) return `${hr}시간 전`; return `${Math.round(hr / 24)}일 전`; };
 
@@ -127,7 +127,34 @@ export function initUI(ctx) {
     box.append(head('먹이')); for (const k in G.FOODS) box.append(sell(k, G.FOODS[k], false));
     box.append(head('소모품')); for (const k in G.SUPPLIES) box.append(sell(k, G.SUPPLIES[k], false));
     box.append(head('장비')); for (const k in G.GEAR) box.append(sell(k, G.GEAR[k], !!S.gear[k]));
-    box.append(h('p', { class: 'sub', text: '큰 수조와 꾸미기 장식은 준비 중이에요.' }));
+    const D = G.decorOf(S);
+    for (const [kind, title] of G.DECOR_KINDS) {
+      box.append(head(`꾸미기 · ${title}`));
+      for (const k in G.DECOR) {
+        const d = G.DECOR[k]; if (d.kind !== kind) continue;
+        const n = D.own[k] || 0, m = D.put.filter((p) => p.id === k).length;
+        box.append(row(d.name, d.note + (n || m ? ` 보관함 ${n}개, 수조 ${m}개.` : ''), `${d.price}코인`, () => done(G.buyDecor(S, k, now) ? `${G.josa(d.name, '을', '를')} 샀어요. 꾸미기에서 놓을 수 있어요.` : '', 'good'), { off: S.coins < d.price }));
+      }
+    }
+    box.append(h('p', { class: 'sub', text: '큰 수조는 준비 중이에요.' }));
+    return box;
+  }
+
+  function decorTab(S) {
+    const box = h('div', {}), D = G.decorOf(S), full = D.put.length >= G.DECOR_MAX;
+    box.append(h('p', { class: 'sub', text: `수조에 놓은 장식 ${D.put.length}/${G.DECOR_MAX}개. 놓기를 누른 뒤 화면을 끌어 자리를 정해요. 굴 앞길과 바위 위에는 놓을 수 없고, 갯가재는 장식을 피해 다녀요.` }));
+    box.append(head('보관함'));
+    const own = Object.keys(G.DECOR).filter((k) => D.own[k] > 0);
+    if (!own.length) box.append(row('보관함이 비어 있어요', '상점에서 산호, 해초, 조개껍데기, 바위를 살 수 있어요.', '상점', () => show('shop')));
+    for (const k of own) box.append(row(`${G.DECOR[k].name} · ${D.own[k]}개`, full ? '수조가 가득 찼어요. 먼저 하나를 꺼내 주세요.' : G.DECOR[k].note, '놓기', () => ctx.placeDecor(k), { off: full, strong: true }));
+    box.append(head('수조에 놓은 장식'));
+    if (!D.put.length) box.append(h('p', { class: 'sub', text: '아직 놓은 장식이 없어요.' }));
+    for (const p of D.put) {
+      const d = G.DECOR[p.id]; if (!d) continue;
+      box.append(h('div', { class: 'row' }, h('div', { class: 'what' }, h('b', { text: d.name })),
+        h('button', { class: 'act', text: '옮기기', onclick: () => ctx.moveDecor(p.n) }),
+        h('button', { class: 'act', text: '꺼내기', onclick: () => { if (ctx.takeDecor(p.n)) toast(`${G.josa(d.name, '을', '를')} 보관함에 넣었어요.`); } })));
+    }
     return box;
   }
 
@@ -205,7 +232,7 @@ export function initUI(ctx) {
     const now = ctx.now();
     tabsEl.replaceChildren(...TABS.map(([id, name]) => h('button', { role: 'tab', 'aria-selected': id === tab ? 'true' : 'false', text: name, onclick: () => show(id) })));
     const top = pane.scrollTop;
-    const body = tab === 'state' ? stateTab(S, now) : tab === 'food' ? foodTab(S) : tab === 'care' ? careTab(S, now) : tab === 'shop' ? shopTab(S, now) : tab === 'quiz' ? quizTab(S, now) : logTab(S);
+    const body = tab === 'state' ? stateTab(S, now) : tab === 'food' ? foodTab(S) : tab === 'care' ? careTab(S, now) : tab === 'decor' ? decorTab(S) : tab === 'shop' ? shopTab(S, now) : tab === 'quiz' ? quizTab(S, now) : logTab(S);
     pane.replaceChildren(body); pane.scrollTop = top;
   }
   // called on a timer: keep the open tab current without rebuilding the ones the keeper is tapping in

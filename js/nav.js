@@ -59,6 +59,20 @@ export function buildNav(solids) {
   // ---- what that means for a body of a given length ----
   const sd = new Float32Array(N), walk = new Float32Array(N), ok = new Uint8Array(N), tmp = new Float32Array(N);
   const nav = { CELL, NX, NZ, h, sd, need: 1, step: 0.7, L: 0 };
+  // ---- things the keeper sets on the sand afterwards: circles [x, z, r, height] laid over the measured map ----
+  const h0 = Float32Array.from(h);
+  const press = (list) => {
+    h.set(h0);
+    for (const [x, z, r, hh] of list) {
+      const i0 = Math.max(0, Math.floor(ci(x - r))), i1 = Math.min(NX - 1, Math.ceil(ci(x + r))), j0 = Math.max(0, Math.floor(cj(z - r))), j1 = Math.min(NZ - 1, Math.ceil(cj(z + r)));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if ((cx(i) - x) ** 2 + (cz(j) - z) ** 2 <= r * r) { const k = j * NX + i; if (hh > h[k]) h[k] = hh; }
+    }
+  };
+  const again = (L) => { nav.L = 0; nav.setSize(L); };
+  nav.setExtra = (list) => { press(list); again(nav.L || 6); };
+  // open floor a full-grown animal could NOT get to from its door with `test` in place, in cells; the map is left as `real` has it
+  nav.roomIf = (test, real, L = 16) => { const keep = nav.L || 6; press(test); again(L); let n = 0; for (let k = 0; k < N; k++) if (sd[k] >= nav.need && !ok[k]) n++; press(real); again(keep); return n; };
+  nav.base = (x, z) => bil(h0, x, z);
   const gateX = BURROW.x + BURROW.dx * GATE, gateZ = BURROW.z + BURROW.dz * GATE;
   const sweep = (d) => {            // two-pass chamfer distance, in cells
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
@@ -120,6 +134,7 @@ export function buildNav(solids) {
     return true;
   };
 
+  nav.room0 = nav.roomIf([], []);
   // ---- route finding (A* over the cells the body fits in) ----
   const gCost = new Float32Array(N), from = new Int32Array(N), stamp = new Uint32Array(N), closed = new Uint32Array(N);
   let tick = 0;

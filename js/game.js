@@ -31,6 +31,32 @@ export const GEAR = {
   skimmer: { name: '단백질 스키머', price: 12, note: '물이 더 천천히 더러워져요.' },
   uv: { name: 'UV 살균기', price: 15, note: '병에 덜 걸려요.' },
 };
+// ---------- decorations (their models are in decor.js) ----------
+export const DECOR_MAX = 8;               // pieces in the tank at once: each adds to what is drawn every frame
+// r: radius of the ground it takes (cm). h: how tall it stands, for the animal's route finding. foot: circles
+// [x, z, r] in the piece's own frame when one circle is a poor fit.
+export const DECOR = {
+  acro: { name: '가지산호', kind: 'coral', price: 4, r: 4.6, h: 8, note: '끝이 연보랏빛인 나뭇가지 모양 산호예요.' },
+  brain: { name: '뇌산호', kind: 'coral', price: 3, r: 4.4, h: 4, note: '골짜기가 초록빛으로 빛나는 둥근 산호예요.' },
+  mush: { name: '버섯산호 바위', kind: 'coral', price: 3, r: 3.8, h: 4, note: '붉고 푸른 버섯산호가 붙은 돌이에요. 튼튼해서 갯가재 수조에 잘 맞아요.' },
+  leather: { name: '가죽산호', kind: 'coral', price: 4, r: 3.9, h: 6, note: '버섯 모양 갓에 가는 촉수가 물결에 흔들려요.' },
+  fan: { name: '부채산호', kind: 'coral', price: 5, r: 2.2, h: 12, foot: [[-3.2, 0, 2.0], [0, 0, 2.2], [3.2, 0, 2.0]], note: '물결에 천천히 흔들리는 보랏빛 부채예요.' },
+  caulerpa: { name: '초록 해초', kind: 'algae', price: 2, r: 2.0, h: 7, foot: [[-2.3, 0, 1.9], [0, 0, 2.0], [2.3, 0, 1.9]], algae: 1, note: '잎이 넓은 해초예요. 물속 질산염을 조금씩 빨아들여요.' },
+  redalg: { name: '붉은 해초', kind: 'algae', price: 2, r: 3.2, h: 6, algae: 1, note: '덤불처럼 자라는 붉은 해초예요. 질산염을 조금씩 빨아들여요.' },
+  conch: { name: '소라 껍데기', kind: 'shell', price: 2, r: 3.9, h: 3, note: '뿔이 달린 큰 소라 껍데기예요.' },
+  scallop: { name: '가리비 껍데기', kind: 'shell', price: 1, r: 2.4, h: 1.1, note: '부챗살 무늬 껍데기예요. 다 큰 갯가재는 밟고 넘어가요.' },
+  turban: { name: '고둥 껍데기', kind: 'shell', price: 1, r: 2.8, h: 4, note: '끝이 닳아 하얗게 된 소용돌이 껍데기예요.' },
+  rockS: { name: '작은 바위', kind: 'rock', price: 2, r: 4.1, h: 5, note: '석회조류가 덮인 작은 바위예요.' },
+  rockL: { name: '큰 바위', kind: 'rock', price: 4, r: 6.6, h: 8, note: '자리를 넓게 차지하는 큰 바위예요.' },
+};
+export const DECOR_KINDS = [['coral', '산호'], ['algae', '해초'], ['shell', '조개껍데기'], ['rock', '바위']];
+
+/** the circles a piece covers on the sand at (x, z), turned by rot: [[x, z, r], ...] */
+export function footprint(id, x, z, rot) {
+  const d = DECOR[id], c = Math.cos(rot), s = Math.sin(rot);
+  return (d.foot || [[0, 0, d.r]]).map(([fx, fz, r]) => [x + fx * c + fz * s, z - fx * s + fz * c, r]);
+}
+
 export const SPECIES = {
   peacock: { name: '공작갯가재', latin: 'Odontodactylus scyllarus', max: 18, unlock: 0, note: '망치형. 낮에 활발하고 색이 화려해요.' },
   wennerae: { name: '웬네라이', latin: 'Neogonodactylus wennerae', max: 8, unlock: 0, soon: true, note: '망치형. 바위 구멍을 집으로 써요.' },
@@ -116,7 +142,7 @@ function stepSim(S, t, h, rnd) {
   if (g.skimmer) src *= 0.65;
   const cap = (1 - 0.6 * w.filter) * (ev.power ? 0.15 : 1);
   const d1 = Math.min(w.nh3, 1.5 * cap * w.nh3 * h), d2 = Math.min(w.no2 + d1 * 2.7, 1.2 * cap * w.no2 * h);
-  w.nh3 += src * h - d1; w.no2 += d1 * 2.7 - d2; w.no3 += d2 * 1.35;
+  w.nh3 += src * h - d1; w.no2 += d1 * 2.7 - d2; w.no3 += d2 * 1.35 * (1 - 0.1 * Math.min(3, decorCount(S, 'algae')));          // seaweed takes up some of the nitrate
   if (!g.ato) w.sg += (g.lid ? 0.0004 : 0.0008) * (h / 24) * (ev.heat ? 1.6 : 1);
   w.algae = Math.min(1, w.algae + (lamp ? 1 : 0.15) * h / (24 * 9) * (w.no3 > 40 ? 1.5 : 1));
   w.filter = Math.min(1, w.filter + h / (24 * 21));
@@ -126,7 +152,7 @@ function stepSim(S, t, h, rnd) {
   // --- the animal
   a.full = Math.max(0, a.full - h / 60 * (w.temp < 23 ? 0.6 : 1));
   a.starve = a.full <= 0 ? a.starve + h : Math.max(0, a.starve - h * 2);
-  a.fun = Math.max(0, a.fun - h / 96);
+  a.fun = Math.max(0, a.fun - h / (96 * (1 + 0.05 * Math.min(8, decorCount(S)))));          // a furnished tank stays interesting longer
   a.nutri += ((a.full > 0.2 ? 0.75 : 0.1) - a.nutri) * (1 - Math.exp(-h / 96));
   for (const k in a.bored) a.bored[k] = Math.max(0, a.bored[k] - 0.2 * h / 24);
   a.stress = Math.max(0, a.stress - 0.02 * h * (g.tube ? 1.4 : 1));
@@ -329,6 +355,32 @@ export function buy(S, id, t) {
   S.coins -= item.price; note(S, t, 'shop', `${reul(item.name)} 샀어요.`);
   return true;
 }
+
+// ---------- decorations: bought into a store box, then set on the sand ----------
+export function decorOf(S) { if (!S.decor) S.decor = { own: {}, put: [], seq: 0 }; return S.decor; }
+export function buyDecor(S, id, t) {
+  const d = DECOR[id]; if (!d || S.coins < d.price) return false;
+  const D = decorOf(S); D.own[id] = (D.own[id] || 0) + 1; S.coins -= d.price; note(S, t, 'shop', `${reul(d.name)} 샀어요.`);
+  return true;
+}
+export function putDecor(S, id, x, z, rot, t) {
+  const D = decorOf(S); if (!DECOR[id] || !(D.own[id] > 0) || D.put.length >= DECOR_MAX) return null;
+  D.own[id]--; D.seq = (D.seq || 0) + 1;
+  const p = { n: D.seq, id, x: +x.toFixed(2), z: +z.toFixed(2), r: +rot.toFixed(3) }; D.put.push(p);
+  note(S, t, 'care', `${reul(DECOR[id].name)} 수조에 놓았어요.`); care(S, t); disturb(S, 0.3);
+  return p;
+}
+export function moveDecor(S, n, x, z, rot) {
+  const p = decorOf(S).put.find((q) => q.n === n); if (!p) return null;
+  p.x = +x.toFixed(2); p.z = +z.toFixed(2); p.r = +rot.toFixed(3); disturb(S, 0.3);
+  return p;
+}
+export function takeDecor(S, n, t) {
+  const D = decorOf(S), i = D.put.findIndex((q) => q.n === n); if (i < 0) return false;
+  const [p] = D.put.splice(i, 1); D.own[p.id] = (D.own[p.id] || 0) + 1; if (DECOR[p.id]) note(S, t, 'care', `${reul(DECOR[p.id].name)} 수조에서 꺼냈어요.`); disturb(S, 0.3);
+  return true;
+}
+const decorCount = (S, key) => { let n = 0; for (const p of (S.decor && S.decor.put) || []) if (DECOR[p.id] && (!key || DECOR[p.id][key])) n++; return n; };
 
 // ---------- times-table quiz: three questions, all right = one coin, three tries a day ----------
 export function quizLeft(S, t) { return S.quiz.day === dayKey(t) ? Math.max(0, 3 - S.quiz.tries) : 3; }

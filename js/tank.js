@@ -756,8 +756,11 @@ export async function buildTank(scene, renderer, onProgress = () => {}) {
     surface.visible = true; sideL.visible = true; sideR.visible = true; frontGlass.visible = true; particles.visible = true;
   }
 
+  const decorRoot = new THREE.Group(); env.add(decorRoot);          // what the keeper has set on the sand (decor.js)
   return {
-    root, env, sun, obstacles, nav, caustics, shell,
+    root, env, sun, obstacles, nav, caustics, shell, decorRoot,
+    /** a copy of a loaded model, centred, its longest side 1 */
+    makeModel(name) { return normalizedClone(M[name]); },
     refreshCube,
     setAlgae(v) { glassMat.uniforms.uAlgae.value = v; },
     // 0 = clear water, 1 = cloudy and greenish

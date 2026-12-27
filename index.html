@@ -47,7 +47,12 @@
   #panel[hidden], #modal[hidden], #hud[hidden] { display: none; }
   #panel header { display: flex; align-items: center; gap: 4px; padding: 8px 8px 0 10px; }
   #tabs { flex: 1; display: flex; gap: 2px; min-width: 0; }
-  #tabs button { flex: 1; min-width: 0; height: 40px; border: 0; background: none; border-radius: 10px; cursor: pointer; color: var(--dim); font-size: 14px; padding: 0 2px; white-space: nowrap; }
+  #tabs button { flex: 1; min-width: 0; height: 40px; border: 0; background: none; border-radius: 10px; cursor: pointer; color: var(--dim); font-size: 13px; padding: 0 1px; white-space: nowrap; }
+  #placebar { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); width: min(440px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 16px; background: rgba(8,20,26,.88); border: 1px solid var(--line); color: var(--ink); font-size: 14px; }
+  #placebar[hidden] { display: none; }
+  #placebar div { display: flex; gap: 8px; } #placebar .act { flex: 1; }
+  body.placing #ui, body.placing #hud { display: none; }
+  @media (max-height: 520px) { #placebar { flex-direction: row; align-items: center; width: min(680px, calc(100vw - 24px)); padding: 8px 12px; } #placebar span { flex: 1; } #placebar .act { flex: none; } }
   #tabs button[aria-selected="true"] { background: rgba(111,208,216,.18); color: var(--ink); font-weight: 600; }
   #btnClose { width: 40px; height: 40px; flex: none; border: 0; background: none; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1; color: var(--dim); }
   #pane { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 16px 18px; overscroll-behavior: contain; }
@@ -138,6 +143,7 @@
   <header><nav id="tabs" role="tablist"></nav><button id="btnClose" aria-label="닫기">×</button></header>
   <div id="pane"></div>
 </aside>
+<div id="placebar" hidden><span></span><div><button id="placeTurn" class="act">돌리기</button><button id="placeNo" class="act">취소</button><button id="placeOk" class="act strong">여기에 놓기</button></div></div>
 <div id="toast" aria-live="polite"></div>
 <div id="modal" hidden></div>
 <script>

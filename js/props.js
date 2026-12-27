@@ -293,6 +293,7 @@ function crab() {
   return grp;
 }
 
+export { noise3, Soup, M, lump, tube, coil };          // the same building blocks make the decorations (decor.js)
 const MAKERS = { shrimp, clam: clamMeat, squid: squidArm, fish: fishMeat, snail, crab, bajirak };
 const LIE = { shrimp: [Math.PI / 2, 0, 0] };          // the curled shrimp lies on its side
 export function makeFoodModel(kind) {

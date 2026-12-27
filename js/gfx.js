@@ -37,20 +37,29 @@ export function settled() { if (!settledOnce) { settledOnce = true; clearBoot();
 addEventListener('pagehide', clearBoot);
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearBoot(); });
 
-// Bytes of render target per drawn pixel: HDR colour (8) and depth (4) per sample, their resolved copies when
-// multisampled, the bloom chain (2.7) and the canvas itself with its depth (8).
-export function rtBytes(px, msaa) { return px * (12 * Math.max(msaa, 1) + (msaa > 0 ? 12 : 0) + 2.7 + 8); }
+// Bytes of buffer per pixel the scene is drawn at: HDR colour (8) and depth (4) per sample, their resolved copies when
+// multisampled, and the bloom chain (2.7). The canvas with its depth costs 8 for each of its own pixels. When the canvas
+// is larger than the scene, the finished picture is first kept at scene size for the enlarging pass (4).
+const scenePx = (msaa) => 12 * Math.max(msaa, 1) + (msaa > 0 ? 12 : 0) + 2.7;
+export function rtBytes(px, msaa, outPx = px) { return px * scenePx(msaa) + (outPx > px * 1.08 ? px * 4 : 0) + Math.max(px, outPx) * 8; }
+export const UPMAX = 1.6;                 // the most the picture is enlarged, per side: beyond it the result looks processed
 
 /** the pixel density and sample count that fit this device's memory, given what the quality setting asks for */
 export function fit(cssW, cssH, dpr, msaa, pref) {
   const css = Math.max(1, cssW * cssH);
-  if (TIER === 0 && !mobile) return { dpr, msaa };
+  if (TIER === 0 && !mobile) return { dpr, out: dpr, msaa };
   // megabytes of render targets: phones keep what they had; a tablet's larger screen gets the same total, not 2.7 times it
   const cap = (TIER === 2 ? 34 : TIER === 1 ? 70 : pref === 'max' ? 260 : css > 0.8e6 ? 150 : 190) * 1e6;
   const tryMsaa = TIER === 2 ? [0] : TIER === 1 ? [Math.min(msaa, 2)] : [msaa, Math.min(msaa, 2)];
-  for (const m of tryMsaa) if (rtBytes(css * dpr * dpr, m) <= cap) return { dpr, msaa: m };
+  for (const m of tryMsaa) if (rtBytes(css * dpr * dpr, m) <= cap) return { dpr, out: dpr, msaa: m };
   const m = tryMsaa[tryMsaa.length - 1];
-  return { dpr: Math.max(Math.min(dpr, 0.75), Math.min(dpr, Math.sqrt(cap / rtBytes(css, m)))), msaa: m };
+  // The picture does not fit at this density. Keep the canvas at it and draw the scene with fewer pixels, enlarged in
+  // the last pass, as long as that is a modest enlargement. Where it would not be (the lighter tiers), the canvas alone
+  // would take most of the budget, and a smaller canvas drawn directly is the better use of it.
+  const outPx = css * dpr * dpr, scene = (cap - outPx * 8) / (scenePx(m) + 4);
+  if (TIER === 0 && scene > 0 && outPx / scene <= UPMAX * UPMAX) return { dpr: Math.sqrt(scene / css), out: dpr, msaa: m };
+  const d = Math.max(Math.min(dpr, 0.75), Math.min(dpr, Math.sqrt(cap / rtBytes(css, m))));
+  return { dpr: d, out: d, msaa: m };
 }
 
 // ---------- telling the person ----------
@@ -160,7 +169,8 @@ export function diag() {
     if (s.fps) L.push(`초당 그리기 약 ${Math.round(s.fps)}회 (목표 ${s.want})`);
     if (R) {
       const gl = R.renderer.getContext(), g = (readGl(), glInfo) || {};
-      L.push(`그림 ${buf[0]}×${buf[1]} · 버퍼 약 ${Math.round(rtBytes(buf[0] * buf[1], s.msaa || 0) / 1e6)}MB · 텍스처 ${R.renderer.info.memory.textures}개`);
+      const sw = R.post.w || buf[0], sh = R.post.h || buf[1], grown = buf[0] > sw * 1.04;
+      L.push(`그림 ${buf[0]}×${buf[1]}${grown ? ` (장면 ${sw}×${sh}을 키움)` : ''} · 버퍼 약 ${Math.round(rtBytes(sw * sh, s.msaa || 0, buf[0] * buf[1]) / 1e6)}MB · 텍스처 ${R.renderer.info.memory.textures}개`);
       L.push(`GPU ${g.gpu || '?'}`);
       L.push(`최대 텍스처 ${g.tex || '?'} · 최대 샘플 ${g.samples || '?'} · float ${g.f ? 'O' : 'X'} · half ${g.hf ? 'O' : 'X'}`);
       L.push(`꺼짐 ${lost}회${gl.isContextLost() ? ' (지금 꺼져 있음)' : ''} · 버퍼 상태 ${fbState || '-'} · 오류 ${lastErr || '없음'}`);

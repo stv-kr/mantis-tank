@@ -75,6 +75,87 @@ export class Post {
         }`,
       depthTest: false, depthWrite: false,
     });
+    // Enlarging: when the scene is drawn with fewer pixels than the canvas has (a tablet's memory, a slow GPU), the
+    // finished picture is enlarged along its edges instead of being stretched by the browser, and its fine contrast is
+    // restored. This follows AMD's FidelityFX Super Resolution 1 (MIT licence): EASU, a 12-tap filter whose kernel is
+    // turned and stretched along the local edge, and RCAS, a sharpener that backs off where it would clip. FSR runs
+    // them as two passes, sharpening last. Here they share one pass and its 12 taps, so that no canvas-sized buffer
+    // is needed in between: the four texels around the output pixel are sharpened from their own neighbours, all of
+    // which are among the 12, and then the edge filter runs.
+    this.upMat = new THREE.ShaderMaterial({
+      uniforms: { tSrc: { value: null }, uIn: { value: new THREE.Vector2(1, 1) }, uOut: { value: new THREE.Vector2(1, 1) }, uSharp: { value: 0.55 }, uGrain: { value: 0 }, uTime: { value: 0 } },
+      vertexShader: VS,
+      fragmentShader: /* glsl */`
+        precision highp float;
+        uniform sampler2D tSrc; uniform vec2 uIn, uOut; uniform float uSharp, uGrain, uTime; varying vec2 vUv;
+        float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float luma(vec3 c){ return c.b * 0.5 + (c.r * 0.5 + c.g); }
+        vec3 tap(vec2 fp, float x, float y){ return texture2D(tSrc, (fp + vec2(x, y) + 0.5) / uIn).rgb; }
+        // RCAS on one texel c with its neighbours above, left, right and below
+        vec3 crisp(vec3 c, vec3 n, vec3 w, vec3 e, vec3 s){
+          vec3 mn = min(min(n, w), min(e, s)), mx = max(max(n, w), max(e, s));
+          vec3 hitMin = min(mn, c) / (4.0 * mx + 1e-4);
+          vec3 hitMax = (1.0 - max(mx, c)) / min(4.0 * mn - 4.0, -1e-4);
+          vec3 lobeC = max(-hitMin, hitMax);
+          float lobe = max(-0.1875, min(max(lobeC.r, max(lobeC.g, lobeC.b)), 0.0)) * uSharp;
+          // leave single-texel noise alone
+          float cl = luma(c), nl = luma(n), wl = luma(w), el = luma(e), sl = luma(s);
+          float nz = abs(0.25 * (nl + wl + el + sl) - cl) / (max(max(nl, wl), max(cl, max(el, sl))) - min(min(nl, wl), min(cl, min(el, sl))) + 1e-4);
+          lobe *= 1.0 - 0.5 * clamp(nz, 0.0, 1.0);
+          return (lobe * (n + w + e + s) + c) / (4.0 * lobe + 1.0);
+        }
+        // EASU: the edge direction and strength at one of the four central texels (c), weighted by its bilinear share
+        void edge(inout vec2 dir, inout float len, float wt, float n, float w, float c, float e, float s){
+          float lenX = max(abs(e - c), abs(c - w)), dirX = e - w;
+          dir.x += dirX * wt; lenX = clamp(abs(dirX) / max(lenX, 1e-5), 0.0, 1.0); len += lenX * lenX * wt;
+          float lenY = max(abs(s - c), abs(c - n)), dirY = s - n;
+          dir.y += dirY * wt; lenY = clamp(abs(dirY) / max(lenY, 1e-5), 0.0, 1.0); len += lenY * lenY * wt;
+        }
+        void acc(inout vec3 aC, inout float aW, vec2 off, vec2 dir, vec2 len, float lob, float clp, vec3 c){
+          vec2 v = vec2(off.x * dir.x + off.y * dir.y, off.y * dir.x - off.x * dir.y) * len;
+          float d2 = min(dot(v, v), clp);
+          float wB = 0.4 * d2 - 1.0, wA = lob * d2 - 1.0;
+          wB *= wB; wA *= wA; wB = 1.5625 * wB - 0.5625;
+          float w = wB * wA; aC += c * w; aW += w;
+        }
+        void main(){
+          vec2 pp = vUv * uIn - 0.5, fp = floor(pp); pp -= fp;
+          //    b c
+          //  e f g h        the output pixel lies between f, g, j and k
+          //  i j k l
+          //    n o
+          vec3 b = tap(fp, 0.0, -1.0), c = tap(fp, 1.0, -1.0);
+          vec3 e = tap(fp, -1.0, 0.0), f = tap(fp, 0.0, 0.0), g = tap(fp, 1.0, 0.0), h = tap(fp, 2.0, 0.0);
+          vec3 i = tap(fp, -1.0, 1.0), j = tap(fp, 0.0, 1.0), k = tap(fp, 1.0, 1.0), l = tap(fp, 2.0, 1.0);
+          vec3 n = tap(fp, 0.0, 2.0), o = tap(fp, 1.0, 2.0);
+          float bL = luma(b), cL = luma(c), eL = luma(e), fL = luma(f), gL = luma(g), hL = luma(h);
+          float iL = luma(i), jL = luma(j), kL = luma(k), lL = luma(l), nL = luma(n), oL = luma(o);
+          vec2 dir = vec2(0.0); float len = 0.0;
+          edge(dir, len, (1.0 - pp.x) * (1.0 - pp.y), bL, eL, fL, gL, jL);
+          edge(dir, len, pp.x * (1.0 - pp.y), cL, fL, gL, hL, kL);
+          edge(dir, len, (1.0 - pp.x) * pp.y, fL, iL, jL, kL, nL);
+          edge(dir, len, pp.x * pp.y, gL, jL, kL, lL, oL);
+          float dirR = dot(dir, dir); bool flat_ = dirR < 1.0 / 32768.0;
+          dirR = flat_ ? 1.0 : inversesqrt(dirR); dir.x = flat_ ? 1.0 : dir.x; dir *= dirR;
+          len = len * 0.5; len *= len;
+          float stretch = dot(dir, dir) / max(abs(dir.x), abs(dir.y));
+          vec2 len2 = vec2(1.0 + (stretch - 1.0) * len, 1.0 - 0.5 * len);
+          float lob = 0.5 + (0.21 - 0.5) * len, clp = 1.0 / lob;
+          vec3 f2 = crisp(f, b, e, g, j), g2 = crisp(g, c, f, h, k), j2 = crisp(j, f, i, k, n), k2 = crisp(k, g, j, l, o);
+          vec3 lo = min(min(f2, g2), min(j2, k2)), hi = max(max(f2, g2), max(j2, k2));
+          vec3 aC = vec3(0.0); float aW = 0.0;
+          acc(aC, aW, vec2(0.0, -1.0) - pp, dir, len2, lob, clp, b); acc(aC, aW, vec2(1.0, -1.0) - pp, dir, len2, lob, clp, c);
+          acc(aC, aW, vec2(-1.0, 1.0) - pp, dir, len2, lob, clp, i); acc(aC, aW, vec2(0.0, 1.0) - pp, dir, len2, lob, clp, j2);
+          acc(aC, aW, vec2(0.0, 0.0) - pp, dir, len2, lob, clp, f2); acc(aC, aW, vec2(-1.0, 0.0) - pp, dir, len2, lob, clp, e);
+          acc(aC, aW, vec2(1.0, 1.0) - pp, dir, len2, lob, clp, k2); acc(aC, aW, vec2(2.0, 1.0) - pp, dir, len2, lob, clp, l);
+          acc(aC, aW, vec2(2.0, 0.0) - pp, dir, len2, lob, clp, h); acc(aC, aW, vec2(1.0, 0.0) - pp, dir, len2, lob, clp, g2);
+          acc(aC, aW, vec2(1.0, 2.0) - pp, dir, len2, lob, clp, o); acc(aC, aW, vec2(0.0, 2.0) - pp, dir, len2, lob, clp, n);
+          vec3 col = clamp(min(hi, max(lo, aC / aW)), 0.0, 1.0);
+          col += (hash(vUv * uOut + fract(uTime) * 61.0) - 0.5) * uGrain;
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+      depthTest: false, depthWrite: false,
+    });
     this.focusMat = new THREE.ShaderMaterial({
       uniforms: { tDepth: { value: null }, tPrev: { value: null }, uUv: { value: new THREE.Vector2(0.5, 0.5) }, uNear: { value: 1 }, uFar: { value: 100 }, uK: { value: 1 }, uHint: { value: -1 } },
       vertexShader: VS,
@@ -93,12 +174,18 @@ export class Post {
     });
     this.focusRT = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
     this.focusIdx = 0; this.focusInit = false;
-    this.mips = [];
+    this.mips = []; this.ldrRT = null; this.grain = this.final.uniforms.uGrain.value;
   }
-  setSize(w, h) {
+  /** w, h: the size the scene is drawn at. ow, oh: the size of the canvas, when it is larger. */
+  setSize(w, h, ow = w, oh = h) {
     w = Math.max(2, Math.floor(w)); h = Math.max(2, Math.floor(h));
-    this.w = w; this.h = h;
+    this.w = w; this.h = h; this.ow = Math.max(w, Math.floor(ow)); this.oh = Math.max(h, Math.floor(oh));
     if (this.sceneRT) { this.sceneRT.dispose(); this.mips.forEach((m) => m.dispose()); }
+    if (this.ldrRT) { this.ldrRT.dispose(); this.ldrRT = null; }
+    if (this.ow > w * 1.04) {            // the finished picture at scene size, for the enlarging pass to read
+      this.ldrRT = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      this.upMat.uniforms.uIn.value.set(w, h); this.upMat.uniforms.uOut.value.set(this.ow, this.oh);
+    }
     this.sceneRT = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.msaa, depthBuffer: true });
     this.sceneRT.depthTexture = new THREE.DepthTexture(w, h);
     this.mips = [];
@@ -133,6 +220,9 @@ export class Post {
     u.uAperture.value = p.aperture; u.uMaxBlur.value = p.maxBlur; u.uRad.value = p.rad;
     u.uTime.value = p.time; u.uExposure.value = p.exposure; u.uBloom.value = p.bloom;
     this.quad.material = this.final;
-    r.setRenderTarget(null); r.render(this.qs, this.cam);
+    if (!this.ldrRT) { u.uGrain.value = this.grain; r.setRenderTarget(null); r.render(this.qs, this.cam); return; }
+    u.uGrain.value = 0; r.setRenderTarget(this.ldrRT); r.render(this.qs, this.cam);          // grain goes on after enlarging, at the canvas's own pixel size
+    const up = this.upMat.uniforms; up.tSrc.value = this.ldrRT.texture; up.uGrain.value = this.grain; up.uTime.value = p.time; if (p.sharp !== undefined) up.uSharp.value = p.sharp;
+    this.quad.material = this.upMat; r.setRenderTarget(null); r.render(this.qs, this.cam);
   }
 }

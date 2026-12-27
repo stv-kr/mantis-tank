@@ -32,21 +32,28 @@ renderer.toneMapping = THREE.NoToneMapping;
 const coarse = matchMedia('(pointer: coarse)').matches;
 const small = Math.min(screen.width, screen.height) < 600;
 const DPR = devicePixelRatio || 1;
-const Q = { pref: TEST ? 'test' : (store.getPref('quality') || 'auto'), top: 1, dpr: 1, msaa: 4, rad: 1.5, taps: coarse ? 30 : 44, level: 0, dofK: 1 };
+const Q = { pref: TEST ? 'test' : (store.getPref('quality') || 'auto'), top: 1, dpr: 1, out: 1, msaa: 4, rad: 1.5, taps: coarse ? 30 : 44, level: 0, dofK: 1 };
 function qualityTop(pref, w, h) {
   if (pref === 'test') return +params.get('dpr') || 1;
   let d = pref === 'max' ? Math.min(Math.max(DPR, 1.5), 3) : pref === 'save' ? Math.min(DPR, 1) : Math.min(DPR, small ? 2.5 : 2);
   const budget = pref === 'max' ? 10e6 : 6.5e6;           // pixels; very large screens stay within what a GPU can fill
   return Math.max(Math.min(1, d), Math.min(d, Math.sqrt(budget / Math.max(1, w * h))));
 }
+const SHARP = TEST && params.has('sharp') ? +params.get('sharp') : 0.55;         // how firmly an enlarged picture is sharpened (0 to 1): above this, rock and sand start to look processed
+const LENS = TEST && params.has('lens') ? +params.get('lens') : 0.55;            // how strongly a close view blurs what is out of focus (1: a macro lens wide open)
 // steps taken, in order, when the device cannot keep up
-const LADDER = [{ k: 1, taps: 1, msaa: 4 }, { k: 1, taps: 0.6, msaa: 4 }, { k: 0.85, taps: 0.6, msaa: 4 }, { k: 0.72, taps: 0.6, msaa: 4 }, { k: 0.72, taps: 0.5, msaa: 2 }, { k: 0.6, taps: 0.5, msaa: 2 }];
+// (k: share of the density the scene is drawn at. The canvas keeps its size and the picture is enlarged onto it, except
+// on the last step, which gives that up too.)
+const LADDER = [{ k: 1, taps: 1, msaa: 4 }, { k: 1, taps: 0.6, msaa: 4 }, { k: 0.85, taps: 0.6, msaa: 4 }, { k: 0.72, taps: 0.6, msaa: 4 }, { k: 0.72, taps: 0.5, msaa: 2 }, { k: 0.6, taps: 0.5, msaa: 2, grow: false }];
 function applyQuality() {
   const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
   const L = LADDER[Q.pref === 'auto' ? Q.level : 0];
   const f = gfx.fit(w, h, qualityTop(Q.pref, w, h), L.msaa, Q.pref);          // what this device's memory allows
   Q.top = f.dpr;
   Q.dpr = Math.max(Math.min(1, Q.top), Q.top * L.k); Q.dofK = L.taps; Q.msaa = f.msaa;
+  // the canvas: as dense as the screen asks, when the scene can be enlarged onto it
+  if (Q.pref === 'test' && params.has('msaa')) Q.msaa = +params.get('msaa');
+  Q.out = Q.pref === 'test' ? Math.max(Q.dpr, +params.get('out') || 0) : L.grow === false || Q.pref === 'save' ? Q.dpr : Math.max(Q.dpr, Math.min(f.out, Q.dpr * gfx.UPMAX));
 }
 function setQuality(pref) { Q.pref = pref; Q.level = 0; store.setPref('quality', pref); resize(); }
 
@@ -92,8 +99,8 @@ function resize() {
   const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
   view.W = w; view.H = h; view.aspect = w / h;
   applyQuality();
-  renderer.setPixelRatio(Q.dpr); renderer.setSize(w, h, false);
-  post.msaa = Q.msaa; post.setSize(w * Q.dpr, h * Q.dpr);
+  renderer.setPixelRatio(Q.out); renderer.setSize(w, h, false);
+  post.msaa = Q.msaa; post.setSize(w * Q.dpr, h * Q.dpr, w * Q.out, h * Q.out);
   probeAt = Math.min(probeAt, frameNo + 3);
   camera.aspect = view.aspect;
   const first = view.hMax === 60 && !view._init;
@@ -150,11 +157,11 @@ function frame(dt) {
   const resH = view.H * Q.dpr;
   // a whole-tank view is sharp front to back; the blur grows as the view closes in, the way a macro lens behaves
   const wide = 1 - 0.7 * smoothstep(16, 38, view.h);
-  const maxBlur = resH * clamp(0.10 / view.h, 0.0, 0.013) * wide;
+  const maxBlur = resH * clamp(0.10 / view.h, 0.0, 0.013) * wide * LENS;
   post.render(scene, camera, {
-    focusHint: hint, focusU: fu, focusV: fv, focusK: forceFocus ? 1 : 1 - Math.exp(-5 * dt), aperture: resH * clamp(0.24 / view.h, 0.003, 0.04) * wide, maxBlur,
+    focusHint: hint, focusU: fu, focusV: fv, focusK: forceFocus ? 1 : 1 - Math.exp(-5 * dt), aperture: resH * clamp(0.24 / view.h, 0.003, 0.04) * wide * LENS, maxBlur,
     rad: Math.max(Q.rad, maxBlur * maxBlur / (2 * Q.taps * Q.dofK)),          // keeps the number of blur samples bounded at any resolution
-    time: simTime, exposure: 1.0, bloom: 0.5, bloomThreshold: 1.1,
+    time: simTime, exposure: 1.0, bloom: 0.5, bloomThreshold: 1.1, sharp: SHARP,
   });
 }
 

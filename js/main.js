@@ -379,11 +379,25 @@ function adopt(s) {
   if (gap > 30 * 60000 && notes.length) ui.away(notes, gap);
   if (mend) { ui.toast(`구구단 연속 기록을 바로잡았어요. 지금 ${mend.days}일 연속이에요.` + (mend.coins ? ` 못 받은 보상 ${mend.coins}코인도 드렸어요.` : ''), 'good'); saveNow(false); }
 }
+// The keeper goes over to another tank, or sets a new one up: what was still sinking goes back in the box, the picture dips to dark,
+// and the animal, the floor and the water of the other tank are laid out.
+function retank(change, say) {
+  if (!S) return;
+  const go = () => {
+    placeEnd(false);
+    for (const p of S.pend || []) { S.inv[p.kind] = (S.inv[p.kind] || 0) + 1; if (p.vita) S.inv.vita = (S.inv.vita || 0) + 1; }
+    S.pend = [];
+    if (change()) { if (mantis && mantis.rehome) mantis.rehome(); if (world) world.clear(); applyState(); saveNow(true); if (say) ui.toast(say(), 'good'); }
+    ui.render(); document.body.classList.remove('swap');
+  };
+  if (TEST) { go(); return; }
+  document.body.classList.add('swap'); setTimeout(go, 300);
+}
 function gameTick() {
   if (!S) return;
   const t = gnow(), gap = t - S.t, notes = G.advance(S, t);
   applyState();
-  if (notes.length) { if (gap > 30 * 60000) ui.away(notes, gap); else notes.slice(-2).forEach((l) => ui.toast(l.m, l.k === 'bad' || l.k === 'warn' || l.k === 'good' ? l.k : '')); ui.render(); lastPane = performance.now(); }
+  if (notes.length) { if (gap > 30 * 60000) ui.away(notes, gap); else notes.slice(-2).forEach((l) => ui.toast((l.tank ? `${l.who}의 수조: ` : '') + l.m, l.k === 'bad' || l.k === 'warn' || l.k === 'good' ? l.k : '')); ui.render(); lastPane = performance.now(); }
   else if (performance.now() - lastPane > 20000) { ui.refresh(); lastPane = performance.now(); }
   else ui.refresh.hud();
   const p = performance.now();
@@ -398,7 +412,9 @@ const ctx = {
   placeDecor(id) { placeStart(id, 0); },
   moveDecor(n) { const p = S && G.decorOf(S).put.find((q) => q.n === n); if (p) placeStart(p.id, n); },
   takeDecor(n) { if (S && G.takeDecor(S, n, gnow())) { changed(); ui.render(); return true; } return false; },
-  newGame(o) { S = G.newGame({ now: gnow(), ...o }); S.pend = []; if (world) world.clear(); applyState(); saveNow(true); ui.render(); ui.toast(`${G.josa(S.name || '갯가재', '이', '가')} 수조에 들어왔어요. 굴에서 나올 때까지 기다려 보세요.`, 'good'); },
+  addTank(o) { retank(() => G.addTank(S, gnow(), o), () => `${G.josa(S.name || '갯가재', '이', '가')} 새 수조에 들어왔어요. 왼쪽 위 버튼으로 두 수조를 오갈 수 있어요.`); },
+  switchTank(id) { retank(() => G.switchTank(S, id), () => `${S.name || G.SPECIES[S.species].name}의 수조예요.`); },
+  newGame(o) { S = G.newGame({ now: gnow(), ...o }); S.pend = []; if (mantis && mantis.rehome) mantis.rehome(); if (world) world.clear(); applyState(); saveNow(true); ui.render(); ui.toast(`${G.josa(S.name || '갯가재', '이', '가')} 수조에 들어왔어요. 굴에서 나올 때까지 기다려 보세요.`, 'good'); },
   reset() { placeEnd(false); if (decorSet) decorSet.sync([]); wasReset = true; S = null; store.clearLocal(); ui.hide(); ui.render(); if (mantis) mantis.setMode('normal'); tank.setDoor(false); ui.welcome(); },
 };
 async function startGame() {

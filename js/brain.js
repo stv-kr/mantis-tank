@@ -82,6 +82,11 @@ export class Brain {
     if (mode !== 'normal') { this.plan = []; this.react = null; this.inTunnel = true; this.s = DEEP; this.lat = 0; this.th = this.out; this.visible = false; this.speed = 0; this.alt = this.altT = 0; this.go('inside'); this.timer = 1e9; }
     else { this.timer = 2; this.go('inside'); }
   }
+  /** another tank is on show now: the animal waits inside its burrow, and nothing is falling or lying about to be eaten */
+  rehome() {
+    this.food = null; this.queue.length = 0; this.carry = false; this.scene.add(this.foodMesh); this.foodMesh.visible = false;
+    const mode = this.mode; this.mode = ''; this.setMode('moved'); this.setMode(mode);
+  }
   dropFood(kind = 'shrimp') {
     if (this.food) { if (this.queue.length < 3) this.queue.push(kind); return; }
     let x = 0, z = 10;

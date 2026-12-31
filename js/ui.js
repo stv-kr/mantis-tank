@@ -52,6 +52,8 @@ export function initUI(ctx) {
     const next = Object.values(G.SPECIES).filter((x) => x.unlock > S.careDays).sort((x, y) => x.unlock - y.unlock)[0];
     box.append(h('p', { class: 'sub', text: `돌본 날 ${S.careDays}일` + (next ? ` · ${next.name}까지 ${next.unlock - S.careDays}일 (준비 중)` : '') }));
     box.append(h('p', { class: 'sub', text: `성장 속도 ${S.speed}배` }));
+    const other = S.tanks && S.tanks.length ? G.tankList(S, now).find((x) => !x.on) : null;
+    if (other) { box.append(head('다른 수조')); box.append(row(other.name || G.SPECIES[other.species].name, `${G.SPECIES[other.species].name} · 몸길이 ${other.len}cm` + (other.todo ? ` · 돌볼 일이 ${other.todo}가지 있어요.` : ' · 별일 없어요.'), '보러 가기', () => ctx.switchTank(other.id), { strong: other.todo > 0 })); }
     box.append(head('소리'));
     const sv = ctx.sound;
     box.append(h('div', { class: 'seg four' }, ['끄기', '작게', '보통', '크게'].map((name, i) => h('button', { 'aria-pressed': sv === i ? 'true' : 'false', text: name, onclick: () => { ctx.setSound(i); if (i) setTimeout(() => ctx.sfx('right'), 60); render(); } }))));
@@ -66,7 +68,7 @@ export function initUI(ctx) {
         h('button', { class: 'link', text: '원래 화질로 다시 시도', onclick: () => gx.reset() }));
       box.append(h('button', { class: 'link', text: '진단 정보 보기', onclick: () => gx.showDiag() }));
     }
-    if (askReset) box.append(h('div', { class: 'confirm' }, h('span', { text: '지금 키우는 갯가재와 코인이 모두 사라져요. 정말 새로 시작할까요?' }),
+    if (askReset) box.append(h('div', { class: 'confirm' }, h('span', { text: (S.tanks && S.tanks.length ? '두 수조의 갯가재와 코인이 모두 사라져요.' : '지금 키우는 갯가재와 코인이 모두 사라져요.') + ' 정말 새로 시작할까요?' }),
       h('button', { class: 'act', text: '취소', onclick: () => { askReset = false; render(); } }), h('button', { class: 'act danger', text: '새로 시작', onclick: () => { askReset = false; ctx.reset(); } })));
     else box.append(h('button', { class: 'link', text: '새로 시작하기', onclick: () => { askReset = true; render(); } }));
     return box;
@@ -131,6 +133,11 @@ export function initUI(ctx) {
     box.append(head('먹이')); for (const k in G.FOODS) box.append(sell(k, G.FOODS[k], false));
     box.append(head('소모품')); for (const k in G.SUPPLIES) box.append(sell(k, G.SUPPLIES[k], false));
     box.append(head('장비')); for (const k in G.GEAR) box.append(sell(k, G.GEAR[k], !!S.gear[k]));
+    box.append(head('수조'));
+    const why = G.tankWhyNot(S);
+    if (why === 'full') box.append(h('p', { class: 'sub', text: '수조 두 개를 모두 쓰고 있어요.' }));
+    else box.append(row('두 번째 수조', '지금 갯가재는 그대로 두고, 수조를 하나 더 놓아 어린 갯가재를 한 마리 더 키워요. 코인과 먹이, 구구단은 함께 써요.', `${G.TANK_COST}코인`, () => welcome(true), { off: why === 'coins' }));
+    box.append(h('p', { class: 'sub', text: '큰 수조는 준비 중이에요.' }));
     const D = G.decorOf(S);
     for (const [kind, title] of G.DECOR_KINDS) {
       box.append(head(`꾸미기 · ${title}`));
@@ -140,7 +147,6 @@ export function initUI(ctx) {
         box.append(row(d.name, d.note + (n || m ? ` 보관함 ${n}개, 수조 ${m}개.` : ''), `${d.price}코인`, () => done(G.buyDecor(S, k, now) ? `${G.josa(d.name, '을', '를')} 샀어요. 꾸미기에서 놓을 수 있어요.` : '', 'good', 'buy'), { off: S.coins < d.price }));
       }
     }
-    box.append(h('p', { class: 'sub', text: '큰 수조는 준비 중이에요.' }));
     return box;
   }
 
@@ -255,7 +261,10 @@ export function initUI(ctx) {
       const TAB_OF = { feed: 'food' };
       todo.slice(0, 2).forEach((t) => chips.append(h('button', { class: 'chip', text: t.text, onclick: () => show(TAB_OF[t.id] || 'care') })));
     }
-    hud.classList.toggle('todo', todo.length > 0);
+    const other = S.tanks && S.tanks.length ? G.tankList(S, now).find((x) => !x.on) : null, sw = $('tankSw');
+    sw.hidden = !other;
+    if (other) { $('tankN').textContent = other.name || G.SPECIES[other.species].name; sw.classList.toggle('alert', other.todo > 0); sw.dataset.id = other.id; }
+    hud.classList.toggle('todo', todo.length > 0 || !!(other && other.todo));
     $('btnCare').classList.toggle('alert', todo.length > 0);
     $('btnLight').setAttribute('aria-pressed', G.lampOn(S, now) ? 'true' : 'false');
   }
@@ -276,16 +285,17 @@ export function initUI(ctx) {
   $('btnCare').addEventListener('click', () => (open ? hide() : show()));
   $('btnClose').addEventListener('click', hide);
   $('btnFeed').addEventListener('click', () => show('food'));
+  $('tankSw').addEventListener('click', () => { const id = +$('tankSw').dataset.id; if (id) ctx.switchTank(id); });
   $('coin').addEventListener('click', () => show('quiz'));
 
   // ---------- dialogs ----------
   function closeModal() { modal.hidden = true; modal.replaceChildren(); }
-  function welcome() {
+  function welcome(second = false) {
     let species = 'peacock', speed = 2;
     const nameIn = h('input', { id: 'petName', type: 'text', maxlength: '8', placeholder: '이름 (없어도 돼요)', autocomplete: 'off' });
     const draw = () => {
       const card = h('div', { class: 'card' });
-      card.append(h('h2', { text: '갯가재 맞이하기' }), h('p', { class: 'sub', text: '어린 갯가재 한 마리를 데려와 돌봐요. 먹이와 장비는 구구단으로 번 코인으로 마련해요.' }));
+      card.append(h('h2', { text: second ? '두 번째 수조' : '갯가재 맞이하기' }), h('p', { class: 'sub', text: second ? `수조를 하나 더 놓고 어린 갯가재를 데려와요. ${G.TANK_COST}코인이 들어요. 지금 수조와 갯가재는 그대로 있어요.` : '어린 갯가재 한 마리를 데려와 돌봐요. 먹이와 장비는 구구단으로 번 코인으로 마련해요.' }));
       card.append(head('종류'));
       const all = Object.entries(G.SPECIES);
       card.append(h('div', { class: 'pick' }, all.filter(([, sp]) => !sp.soon).map(([id, sp]) => h('button', { class: 'opt', 'aria-pressed': id === species ? 'true' : 'false', onclick: () => { species = id; draw(); } },
@@ -296,8 +306,9 @@ export function initUI(ctx) {
       card.append(h('div', { class: 'seg' }, [1, 2, 3].map((v) => h('button', { 'aria-pressed': v === speed ? 'true' : 'false', text: `${v}배`, onclick: () => { speed = v; draw(); } }))));
       card.append(h('p', { class: 'sub', text: speed === 1 ? '실제와 같아요. 첫 탈피까지 3주쯤 걸려요.' : speed === 2 ? '첫 탈피까지 열흘쯤 걸려요.' : '첫 탈피까지 일주일쯤 걸려요.' }));
       card.append(head('이름'), nameIn);
-      if (ctx.fragile) card.append(h('p', { class: 'sub warn', text: '이 링크로 열면 아이폰, 아이패드, 사파리에서는 브라우저를 완전히 닫을 때 저장이 사라질 수 있어요.' }));
-      card.append(h('button', { class: 'act strong wide', text: '시작하기', onclick: () => { const name = nameIn.value.trim().slice(0, 8); closeModal(); ctx.newGame({ species, speed, name }); } }));
+      if (ctx.fragile && !second) card.append(h('p', { class: 'sub warn', text: '이 링크로 열면 아이폰, 아이패드, 사파리에서는 브라우저를 완전히 닫을 때 저장이 사라질 수 있어요.' }));
+      card.append(h('button', { class: 'act strong wide', text: second ? `${G.TANK_COST}코인으로 시작하기` : '시작하기', onclick: () => { const name = nameIn.value.trim().slice(0, 8); closeModal(); if (second) { hide(); ctx.addTank({ species, speed, name }); } else ctx.newGame({ species, speed, name }); } }));
+      if (second) card.append(h('button', { class: 'act wide', text: '그만두기', onclick: closeModal }));
       modal.replaceChildren(card); modal.hidden = false;
     };
     draw();
@@ -305,7 +316,7 @@ export function initUI(ctx) {
   function away(notes, ms) {
     const card = h('div', { class: 'card' });
     card.append(h('h2', { text: '자리를 비운 동안' }), h('p', { class: 'sub', text: `${ago(ms).replace(' 전', '')} 동안 있었던 일이에요.` }));
-    card.append(h('ul', { class: 'log' }, notes.slice(-8).map((l) => h('li', { class: l.k }, h('time', { text: fmtTime(l.t) }), h('span', { text: l.m })))));
+    card.append(h('ul', { class: 'log' }, notes.slice(-8).map((l) => h('li', { class: l.k }, h('time', { text: fmtTime(l.t) }), h('span', { text: (l.tank ? `${l.who}의 수조: ` : '') + l.m })))));
     card.append(h('button', { class: 'act strong wide', text: '수조 보기', onclick: closeModal }));
     modal.replaceChildren(card); modal.hidden = false;
   }

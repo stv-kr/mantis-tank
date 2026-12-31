@@ -39,15 +39,18 @@
   #hud { position: fixed; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: min(70vw, 560px); transition: opacity .8s; z-index: 3; }
   #hud.idle { opacity: 0; pointer-events: none; }
   #hud.idle.todo { opacity: .82; pointer-events: auto; }
-  #coin, .chip { height: 36px; border-radius: 18px; border: 1px solid var(--line); background: rgba(8,20,26,.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); cursor: pointer; padding: 0 13px; display: inline-flex; align-items: center; gap: 7px; font-size: 14px; }
+  #coin, .chip, #tankSw { height: 36px; border-radius: 18px; border: 1px solid var(--line); background: rgba(8,20,26,.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); cursor: pointer; padding: 0 13px; display: inline-flex; align-items: center; gap: 7px; font-size: 14px; }
   #coin i { width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe9a8, #e0a93a 60%, #9c6a18); box-shadow: inset 0 0 0 1.5px rgba(120,70,0,.45); }
   #coin span { font-variant-numeric: tabular-nums; font-weight: 600; }
   .chip { border-color: rgba(240,179,90,.5); color: #ffe2b4; }
+  #tankSw { position: relative; color: inherit; } #tankSw svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+  #tankSw.alert::after { content: ""; position: absolute; right: 1px; top: 1px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px rgba(8,20,26,.8); }
+  #view { transition: opacity .28s; } body.swap #view { opacity: 0; }
   #btnCare { position: relative; }
   #btnCare.alert::after { content: ""; position: absolute; right: 3px; top: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px rgba(8,20,26,.8); }
   body.panel-open #ui { opacity: 0; pointer-events: none; }
   #panel { position: fixed; z-index: 4; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); bottom: max(12px, env(safe-area-inset-bottom)); width: min(372px, calc(100vw - 24px)); display: flex; flex-direction: column; background: var(--glass); border: 1px solid var(--line); border-radius: 18px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); overflow: hidden; }
-  #panel[hidden], #modal[hidden], #hud[hidden] { display: none; }
+  #panel[hidden], #modal[hidden], #hud[hidden], #tankSw[hidden] { display: none; }
   #panel header { display: flex; align-items: center; gap: 4px; padding: 8px 8px 0 10px; }
   #tabs { flex: 1; display: flex; gap: 2px; min-width: 0; }
   #tabs button { flex: 1; min-width: 0; height: 40px; border: 0; background: none; border-radius: 10px; cursor: pointer; color: var(--dim); font-size: 13px; padding: 0 1px; white-space: nowrap; }
@@ -133,6 +136,7 @@
 <div id="loading"><p>수조에 물을 채우는 중</p><div id="track"><div id="bar"></div></div></div>
 <div id="hud" hidden>
   <button id="coin" title="구구단으로 코인 벌기" aria-label="코인"><i></i><span id="coinN">0</span></button>
+  <button id="tankSw" hidden title="다른 수조 보기" aria-label="다른 수조 보기"><svg viewBox="0 0 24 24"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg><span id="tankN"></span></button>
   <div id="chips" style="display:contents"></div>
 </div>
 <div id="ui">

@@ -108,15 +108,53 @@ export const isNight = (t) => { const h = new Date(t).getHours(); return h >= 21
 
 // ---------- time ----------
 // Simulate from S.t up to now. Returns the notes written, so the caller can show them.
+// Every tank runs on, the one on show and the ones waiting: the notes of a waiting tank come back marked with whose tank it is.
 export function advance(S, now, rnd = Math.random) {
-  const from = S.log.length; let gap = now - S.t;
+  const notes = advanceOne(S, now, rnd);
+  for (const P of S.tanks || []) for (const l of inTank(S, P, () => advanceOne(S, now, rnd))) notes.push({ ...l, tank: P.id, who: P.name || SPECIES[P.species].name });
+  return notes;
+}
+function advanceOne(S, now, rnd) {
+  const last = S.log[S.log.length - 1]; let gap = now - S.t;
   if (!(gap > 0)) return [];
   gap = Math.min(gap, 30 * DAY);
   const step = gap > 2 * HOUR ? 10 * 60000 : gap > 5 * 60000 ? 60000 : gap;
   let t = now - gap;
   while (t < now - 0.5) { const dt = Math.min(step, now - t); t += dt; stepSim(S, t, dt / HOUR, rnd); }
   S.t = now;
-  return S.log.slice(from);
+  return S.log.slice(S.log.lastIndexOf(last) + 1);          // the journal keeps its newest 150 lines, so count from the last line that was there
+}
+
+// ---------- more than one tank ----------
+// The tank on show keeps its values at the top of the save, where they have always been; each other tank waits in S.tanks as a bundle
+// of the same values. Coins, the food box, the quiz and the days of care belong to the keeper and are shared.
+const TANK_KEYS = ['id', 'born', 't', 'speed', 'name', 'species', 'gear', 'a', 'w', 'waste', 'ev', 'log', 'decor', 'swept'];
+export const TANK_MAX = 2, TANK_COST = 15;
+const park = (S, P = {}) => { for (const k of TANK_KEYS) { if (S[k] !== undefined) P[k] = S[k]; else delete P[k]; } return P; };
+const unpark = (S, P) => { for (const k of TANK_KEYS) { if (P[k] !== undefined) S[k] = P[k]; else delete S[k]; } };
+/** run fn with the waiting tank P in place of the tank on show, then put both back */
+export function inTank(S, P, fn) { const mine = park(S); unpark(S, P); try { return fn(); } finally { park(S, P); unpark(S, mine); } }
+export const tankId = (S) => S.id || 1;
+/** the tanks in the order they were set up; todo: how many things the tank is waiting for */
+export function tankList(S, t) {
+  const row = (o, on, n) => ({ id: o.id || 1, name: o.name || '', species: o.species, len: o.a.len, on, todo: n });
+  return [row(S, true, todo(S, t).length), ...(S.tanks || []).map((P) => row(P, false, inTank(S, P, () => todo(S, t).length + (S.a.care ? 1 : 0))))].sort((a, b) => a.id - b.id);
+}
+export const tankWhyNot = (S) => (1 + (S.tanks || []).length >= TANK_MAX ? 'full' : S.coins < TANK_COST ? 'coins' : null);
+/** a tank more, bought with coins: the one on show goes to wait and the new one, with its young animal, takes its place */
+export function addTank(S, t, { species = 'peacock', name = '', speed = 2, rnd = Math.random } = {}) {
+  if (tankWhyNot(S) || !SPECIES[species] || SPECIES[species].soon) return false;
+  S.coins -= TANK_COST; if (!S.id) S.id = 1;
+  const N = newGame({ now: t, species, name, speed, rnd }), id = Math.max(S.id, ...(S.tanks || []).map((P) => P.id || 1)) + 1;
+  (S.tanks || (S.tanks = [])).push(park(S));
+  N.id = id; unpark(S, N);
+  note(S, t, 'coin', `${TANK_COST}코인으로 수조를 하나 더 마련했어요.`);
+  return true;
+}
+/** bring another tank on show */
+export function switchTank(S, id) {
+  const i = (S.tanks || []).findIndex((P) => (P.id || 1) === id); if (i < 0) return false;
+  const P = S.tanks[i]; if (!S.id) S.id = 1; S.tanks[i] = park(S); unpark(S, P); return true;
 }
 
 function stepSim(S, t, h, rnd) {

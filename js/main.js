@@ -370,10 +370,14 @@ function adopt(s) {
   S = s; if (!S.pend) S.pend = [];
   for (const p of S.pend) { S.inv[p.kind] = (S.inv[p.kind] || 0) + 1; if (p.vita) S.inv.vita = (S.inv.vita || 0) + 1; }      // food that was still sinking when the page closed
   S.pend = [];
-  const t = gnow(), gap = t - S.t, notes = G.advance(S, t);
+  const t = gnow(), gap = t - S.t, notes = G.advance(S, t), mend = G.mendStreak(S, t);
   if (world) world.clear();
   applyState(); ui.render();
+  // days that the count of days in a row had left out were put back: say so (on the card too, which stays until it is closed),
+  // and keep it: the save is not written until something changes
+  if (mend) notes.push(...mend.notes);
   if (gap > 30 * 60000 && notes.length) ui.away(notes, gap);
+  if (mend) { ui.toast(`구구단 연속 기록을 바로잡았어요. 지금 ${mend.days}일 연속이에요.` + (mend.coins ? ` 못 받은 보상 ${mend.coins}코인도 드렸어요.` : ''), 'good'); saveNow(false); }
 }
 function gameTick() {
   if (!S) return;

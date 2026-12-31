@@ -87,7 +87,7 @@ export function newGame({ now = Date.now(), speed = 2, name = '', species = 'pea
   const S = {
     v: 1, born: now, t: now, seen: now, saved: now, speed, name, species,
     coins: 5, inv: { shrimp: 6, snail: 2, salt: 2 }, gear: {},
-    quiz: { day: '', wins: 0, miss: {}, streak: 0, last: '' }, careDays: 0, careDay: '',
+    quiz: { day: '', wins: 0, miss: {}, streak: 0, last: '', mend: 1 }, careDays: 0, careDay: '',
     a: { len: 6, full: 0.55, health: 1, stress: 0.15, fun: 0.6, nutri: 0.6, molt: 0, stage: 'none', stageT: 0, risk: 0, molts: 0, claw: 0, disease: 0, starve: 0, vita: 0,
       tastes, bored: {}, known: {}, meals: [], digest: [], care: 0, flags: {} },
     w: { nh3: 0.01, no2: 0.02, no3: 4, sg: 1.022, temp: 26, algae: 0.04, filter: 0.08, lamp: true, test: null },
@@ -430,6 +430,26 @@ export function winQuiz(S, t) {
   }
   care(S, t);
   return { win: true, bonus, streak: q.streak };
+}
+
+// Days in a row have been counted since the afternoon of 27 December 2026. A set finished before that was left out of the count,
+// so the count began a day or two late and the reward day came late with it. This puts those days back, once for each save:
+// the days just before the count began on which the journal shows a finished set; and where the journal has nothing to show
+// (it keeps only its newest lines), the one case that can be told without it: a count that began on the 28th in a tank that was
+// already being kept on the 27th. A reward day that the count passes on the way is paid, once.
+const dayShift = (key, n) => { const [y, m, d] = key.split('-').map(Number); return dayKey(new Date(y, m - 1, d + n, 12).getTime()); };
+export function mendStreak(S, t) {
+  const q = S.quiz; if (!q || q.mend) return null;
+  q.mend = 1; if (!(q.streak > 0) || !q.last) return null;
+  const first = dayShift(q.last, 1 - q.streak), won = new Set();
+  for (const l of S.log) if (l.k === 'coin' && l.m.indexOf('구구단 세 문제') === 0) won.add(dayKey(l.t));
+  let add = 0; for (let d = dayShift(first, -1); won.has(d) && add < 31; d = dayShift(d, -1)) add++;
+  if (!add && first === '2026-12-28' && dayKey(S.born) <= '2026-12-27') add = 1;
+  if (!add) return null;
+  let coins = 0; const was = q.streak, n0 = S.log.length; q.streak += add;
+  note(S, t, 'coin', `연속 기록에서 빠졌던 ${add}일을 되살렸어요. 이제 ${q.streak}일 연속이에요.`);
+  for (let n = was + 1; n <= q.streak; n++) { const b = streakBonus(n); if (b) { coins += b; S.coins += b; note(S, t, 'coin', `${n}일 연속으로 구구단을 풀어 ${b}코인을 더 받았어요.`); } }
+  return { add, days: q.streak, coins, notes: S.log.slice(n0) };
 }
 
 // ---------- what the keeper can see without instruments ----------

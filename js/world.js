@@ -3,6 +3,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { BURROW, TANK, sandHeight, sandNormal } from './layout.js';
 import { clamp, lerp, smoothstep, mulberry32 } from './util.js';
 import { shardGeometry, SHELL_TINT } from './props.js';
+import { SPECIES } from './game.js';
 
 const GATE = 8.5, HOUR = 3600000, ROT_HOURS = 72;
 const rgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
@@ -150,12 +151,14 @@ export class World {
     for (const s of R.clouds) s.visible = cloud > 0.01;
   }
   sync(S, now = Date.now()) {
-    const a = S.a, w = S.w, m = this.mantis, rig = m.rig;
+    const a = S.a, w = S.w, m = this.mantis;
+    if (m.setLook) m.setLook(S.species);          // the body of the species kept in this tank
+    const rig = m.rig;
     this.now = now;
     if (Math.abs((m.L || rig.L) - a.len) > 0.01) m.setLength(a.len);
     const away = !!a.care, sealed = a.stage === 'sealed' && !away;
     m.setMode(away ? 'away' : sealed ? 'sealed' : 'normal');
-    this.tank.setDoor(sealed);
+    this.sealed = sealed; this.shuts = !!(SPECIES[S.species] && SPECIES[S.species].shut) && !away; if (sealed || !this.shuts) this.door(sealed);
     rig.setSoft(a.stage === 'soft' ? 0.75 : a.stage === 'pre' ? 0.12 : 0);
     rig.setClaw(a.claw > 0 ? 1 : 0);
     m.cond.slow = Math.max(clamp((0.5 - a.health) / 0.5, 0, 1), w.temp < 23.5 ? 0.6 : 0, S.ev.poison ? 0.8 : 0);
@@ -180,8 +183,11 @@ export class World {
   }
   // forget what is shown without ceremony (a new game, a loaded save)
   clear() { for (const [, g] of this.items) this.group.remove(g); this.items.clear(); for (const l of this.leaving) this.group.remove(l.g); this.leaving.length = 0; this.job = null; this.tube.visible = false; this.quiet = true; }
+  door(on) { if (on !== this.doorOn) { this.doorOn = on; this.tank.setDoor(on); } }
   update(dt, t, light = 1) {
     this.light = light;
+    // some species wall up the doorway for the night: once the animal is well inside and nothing is waiting to be eaten, until the light is back
+    if (this.shuts && !this.sealed) { const m = this.mantis; this.door(light < (this.doorOn ? 0.35 : 0.2) && m.state === 'peek' && m.s < -9 && !m.food && !(m.queue && m.queue.length)); }
     const lit = 0.05 + 0.95 * light;
     for (const [, g] of this.items) {
       const R = g.userData.rot; if (!R || !R.cloud) continue;

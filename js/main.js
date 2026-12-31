@@ -83,7 +83,7 @@ function fpsWant(now) {
 
 // ---------- view state ----------
 let decorSet = null, placing = null;          // the decorations in the tank, and the one being set down
-const view = { cx: 0, cy: 21, h: 44, tcx: 0, tcy: 21, th: 44, parX: 0, parY: 0, follow: false, focus: 120, W: 1, H: 1, aspect: 1, hCover: 44, hMax: 60, lift: 0 };
+const view = { cx: 0, cy: 21, h: 44, tcx: 0, tcy: 21, th: 44, parX: 0, parY: 0, follow: false, focus: 120, W: 1, H: 1, aspect: 1, hCover: 44, hMax: 60, lift: 0, pitch: 0.15 };
 const H_MIN = 5.5;
 function camDist(h) { const s = clamp(Math.log(h / H_MIN) / Math.log(110 / H_MIN), 0, 1); return lerp(34, 165, s); }
 function limits() {
@@ -125,7 +125,7 @@ function applyCamera(dt, t) {
   // setting a decoration down: the camera rises so that the whole floor lies open, front to back
   view.lift = damp(view.lift, placing ? 1 : 0, 7, dt); if (view.lift < 0.002) view.lift = 0;
   const pitch = lerp(lerp(0.21, 0.11, zs) * (1 - smoothstep(16, 36, view.cy)), 0.5, view.lift);
-  camera.position.set(view.cx + px, view.cy + py + d * pitch, d);
+  view.pitch = pitch; camera.position.set(view.cx + px, view.cy + py + d * pitch, d);
   camera.lookAt(view.cx, view.cy, 0);
   camera.updateProjectionMatrix();
 }
@@ -140,7 +140,7 @@ function frame(dt) {
   tank.setLight(lightLevel);
   if (mantis) mantis.update(dt, simTime, { camera, view, light: lightLevel });
   if (world) world.update(dt, simTime, lightLevel);
-  if (view.follow && mantis) { view.tcx = mantis.pos.x; view.tcy = mantis.pos.y + 1; clampView(); }
+  if (view.follow && mantis) { view.tcx = mantis.pos.x; view.tcy = mantis.pos.y + Math.min(1, 0.045 * view.th) - view.pitch * mantis.pos.z; clampView(); }          // an animal nearer the glass than the middle shows lower
   if (placing) placeTick(dt);
   applyCamera(dt, simTime);
   tank.update(simTime);

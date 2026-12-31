@@ -1,5 +1,5 @@
 // Procedural textures for the animal, painted once at start-up on 2D canvases.
-// Colours follow photographs of living peacock mantis shrimps (Odontodactylus scyllarus).
+// Colours and markings are the species' own, handed in as a palette (mantis.js); the layout of each texture follows the body part.
 import * as THREE from '../lib/three.module.min.js';
 import { fbm, vnoise, mulberry32, clamp, smoothstep, lerp } from './util.js';
 
@@ -58,7 +58,7 @@ function cuticleBump(w, h, seed, extra) {
 
 // ---------- abdominal / thoracic tergite ----------
 // u runs round the arch (0.5 = dorsal midline), v front -> back.
-export function tergiteTex(pal, seed = 1, { blue = 0 } = {}) {
+export function tergiteTex(pal, seed = 1, { blue = 0, spot = 1 } = {}) {
   const W = 1024, H = 512;
   const c = canvas(W, H);
   const ctx = fill(c, (u, v) => {
@@ -73,7 +73,7 @@ export function tergiteTex(pal, seed = 1, { blue = 0 } = {}) {
     col = mix3(col, pal.band, smoothstep(0.80, 0.93, v + (n1 - 0.5) * 0.06) * 0.7);
     // paired dark spots
     const sp = Math.max(gauss(Math.hypot((side - 0.50) / 0.9, (v - 0.44) / 2.0), 0.050), 0.8 * gauss(Math.hypot((side - 0.22) / 0.9, (v - 0.52) / 2.0), 0.030));
-    col = mix3(col, pal.spot, clamp(sp * 1.3, 0, 0.92));
+    col = mix3(col, pal.spot, clamp(sp * 1.3, 0, 0.92) * spot);
     const m = 0.80 + 0.40 * n2; col = mul3(col, m);
     // pale blue pleural flank with an orange lip
     col = mix3(col, pal.pleura, smoothstep(0.86, 0.97, side + (n1 - 0.5) * 0.05) * 0.6);
@@ -92,8 +92,8 @@ export function tergiteTex(pal, seed = 1, { blue = 0 } = {}) {
   return { map: tex(c), bump: tex(b.c, { srgb: false }) };
 }
 
-// ---------- carapace: green back, leopard net on the flanks ----------
-export function carapaceTex(pal, seed = 3) {
+// ---------- carapace: green back; leo: how much of the leopard net shows on the flanks (the peacock's mark) ----------
+export function carapaceTex(pal, seed = 3, { leo = 1 } = {}) {
   const W = 1024, H = 1024;
   const c = canvas(W, H);
   const groove = (u, v) => { const side = Math.abs(u * 2 - 1), gx = Math.abs(side - 0.25 - 0.03 * Math.sin(v * 5.0)); return gauss(gx, 0.012) * smoothstep(0.05, 0.14, v) * (1 - smoothstep(0.86, 0.96, v)); };
@@ -109,7 +109,7 @@ export function carapaceTex(pal, seed = 3) {
     const inside = smoothstep(0.10, 0.20, f2 - f1) * smoothstep(0.55, 0.38, f1);
     const cellCol = mix3(pal.leoSpot, pal.leoSpot2, id), net = mix3(pal.leoGround, pal.leoNet, smoothstep(0.3, 0.9, v + side * 0.2));
     const cell = mix3(mul3(cellCol, 0.82), cellCol, smoothstep(0.0, 0.22, (f2 - f1) - 0.14));      // darker towards the rim of each cell
-    col = mix3(col, mix3(net, cell, inside), zone);
+    col = mix3(col, mix3(net, cell, inside), zone * leo);
     col = mul3(col, 0.82 + 0.36 * n2);
     col = mix3(col, pal.bodyDark, groove(u, v) * 0.5);
     // pale blue lower edge, orange lip, dark hind margin
@@ -195,7 +195,8 @@ export function fringeTex(color, seed = 11, density = 46, tipColor = null) {
 
 // ---------- limbs ----------
 // Marbled skin: two colours broken into blotches, plus round spots. Wraps round the limb.
-export function marbleTex(colA, colB, seed = 13, { scale = 5, cut = 0.5, soft = 0.06, spots = null, band = null } = {}) {
+// eye: one round mark with a ring, { u, v, ru, rv, color, ring } in texture units (u wraps round the limb), like a meral spot.
+export function marbleTex(colA, colB, seed = 13, { scale = 5, cut = 0.5, soft = 0.06, spots = null, band = null, eye = null } = {}) {
   const W = 512, H = 512;
   const c = canvas(W, H);
   const ctx = fill(c, (u, v) => {
@@ -205,6 +206,10 @@ export function marbleTex(colA, colB, seed = 13, { scale = 5, cut = 0.5, soft = 
     return mul3(col, 0.86 + 0.28 * n2);
   });
   if (spots) { const rnd = mulberry32(seed + 5); dots(ctx, rnd, spots.n, W, H, spots.r0 || 3, spots.r1 || 10, spots.color, 0.6, 1); }
+  if (eye) for (const du of [-1, 0, 1]) {
+    const x = (eye.u + du) * W, y = eye.v * H, oval = (k, col, a = 1) => { ctx.fillStyle = css(col, a); ctx.beginPath(); ctx.ellipse(x, y, eye.ru * W * k, eye.rv * H * k, 0, 0, 6.3); ctx.fill(); };
+    oval(1.12, eye.dark || [0, 0, 0], 0.35); oval(1, eye.ring); oval(0.74, eye.color); oval(0.42, mul3(eye.color, 0.78), 0.8);
+  }
   return tex(c, { repeat: true });
 }
 // Banded limb: stops = [[v, colour], ...] along the limb, hard-ish rings like the candy-striped legs of the real animal.

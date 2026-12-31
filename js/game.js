@@ -58,9 +58,10 @@ export function footprint(id, x, z, rot) {
 }
 
 export const SPECIES = {
-  peacock: { name: '공작갯가재', latin: 'Odontodactylus scyllarus', max: 18, unlock: 0, note: '망치형. 낮에 활발하고 색이 화려해요.' },
+  // start, max: body length in cm when it arrives and when full grown. span: the cm over which the moults slow from a juvenile's to a grown one's (10 unless given). pace: how long a grown one's moult takes beside the peacock's. shut: it walls up its doorway for the night.
+  peacock: { name: '공작갯가재', latin: 'Odontodactylus scyllarus', start: 6, max: 18, unlock: 0, note: '망치형. 낮에 활발하고 색이 화려해요.' },
   wennerae: { name: '웬네라이', latin: 'Neogonodactylus wennerae', max: 8, unlock: 0, soon: true, note: '망치형. 바위 구멍을 집으로 써요.' },
-  smithii: { name: '보라점갯가재', latin: 'Gonodactylus smithii', max: 10, unlock: 0, soon: true, note: '망치형. 해가 지면 입구를 막아요.' },
+  smithii: { name: '보라점갯가재', latin: 'Gonodactylus smithii', start: 4, max: 9, span: 5, pace: 0.6, unlock: 0, shut: true, note: '망치형. 초록 몸에 보라색 점이 있고, 해가 지면 굴 입구를 막아요.' },
   ciliata: { name: '무지개갯가재', latin: 'Pseudosquilla ciliata', max: 10, unlock: 7, soon: true, note: '작살형. 탈피 뒤 색이 바뀌기도 해요.' },
   maculata: { name: '얼룩말갯가재', latin: 'Lysiosquillina maculata', max: 40, unlock: 20, soon: true, note: '작살형. 깊은 모래굴에서 매복해요.' },
   oratoria: { name: '우리 바다 갯가재', latin: 'Oratosquilla oratoria', max: 15, unlock: 40, soon: true, note: '작살형. 수조 적응이 어려워요.' },
@@ -76,10 +77,12 @@ const ga = (w) => josa(w, '이', '가'), neun = (w) => josa(w, '은', '는'), re
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const sizeK = (len) => clamp((len - 6) / 10, 0, 1);
+// how far along its growth the animal is (0 as it arrives, 1 once it has put on the species' span in cm), and how long the grown animal's moult takes beside the peacock's
+const sizeK = (S) => { const sp = SPECIES[S.species] || SPECIES.peacock, lo = sp.start || 6; return clamp((S.a.len - lo) / (sp.span || 10), 0, 1); };
+const pace = (S) => (SPECIES[S.species] || SPECIES.peacock).pace || 1;
 // real hours between moults at growth speed 1 (three weeks for a juvenile, about three and a half months when grown)
-export const moltInterval = (len) => lerp(21, 105, sizeK(len)) * 24;
-const preDur = (len) => lerp(2, 4, sizeK(len)) * 24, sealDur = (len) => lerp(3, 14, sizeK(len)) * 24, softDur = (len) => lerp(3, 6, sizeK(len)) * 24;
+export const moltInterval = (S) => lerp(21, 21 + 84 * pace(S), sizeK(S)) * 24;
+const preDur = (S) => lerp(2, 2 + 2 * pace(S), sizeK(S)) * 24, sealDur = (S) => lerp(3, 3 + 11 * pace(S), sizeK(S)) * 24, softDur = (S) => lerp(3, 3 + 3 * pace(S), sizeK(S)) * 24;
 
 export function newGame({ now = Date.now(), speed = 2, name = '', species = 'peacock', rnd = Math.random } = {}) {
   const tastes = {}; for (const k in FOODS) tastes[k] = +(0.45 + 0.55 * rnd()).toFixed(2);
@@ -88,7 +91,7 @@ export function newGame({ now = Date.now(), speed = 2, name = '', species = 'pea
     v: 1, born: now, t: now, seen: now, saved: now, speed, name, species,
     coins: 5, inv: { shrimp: 6, snail: 2, salt: 2 }, gear: {},
     quiz: { day: '', wins: 0, miss: {}, streak: 0, last: '', mend: 1 }, careDays: 0, careDay: '',
-    a: { len: 6, full: 0.55, health: 1, stress: 0.15, fun: 0.6, nutri: 0.6, molt: 0, stage: 'none', stageT: 0, risk: 0, molts: 0, claw: 0, disease: 0, starve: 0, vita: 0,
+    a: { len: SPECIES[species].start || 6, full: 0.55, health: 1, stress: 0.15, fun: 0.6, nutri: 0.6, molt: 0, stage: 'none', stageT: 0, risk: 0, molts: 0, claw: 0, disease: 0, starve: 0, vita: 0,
       tastes, bored: {}, known: {}, meals: [], digest: [], care: 0, flags: {} },
     w: { nh3: 0.01, no2: 0.02, no3: 4, sg: 1.022, temp: 26, algae: 0.04, filter: 0.08, lamp: true, test: null },
     waste: [], ev: { heater: 0, heat: 0, power: 0, poison: 0, knock: 0, next: now + (1.5 + rnd() * 2) * DAY }, log: [],
@@ -184,19 +187,19 @@ function stepSim(S, t, h, rnd) {
   }
 
   // --- moulting
-  const I = moltInterval(a.len) / S.speed, sp = S.speed;
+  const I = moltInterval(S) / S.speed, sp = S.speed;
   if (a.stage === 'none') {
     a.molt += h * (0.4 + 0.6 * a.nutri) * (a.health > 0.5 ? 1 : 0.4) * (w.temp < 24 ? 0.3 : 1);
-    if (a.molt >= I - preDur(a.len) / sp) { a.stage = 'pre'; a.stageT = 0; a.risk = 0; note(S, t, 'molt', `${n}의 배마디가 뿌옇게 비치고 집을 자꾸 손봐요. 먹이에도 시큰둥해요.`); }
+    if (a.molt >= I - preDur(S) / sp) { a.stage = 'pre'; a.stageT = 0; a.risk = 0; note(S, t, 'molt', `${n}의 배마디가 뿌옇게 비치고 집을 자꾸 손봐요. 먹이에도 시큰둥해요.`); }
   } else if (a.stage === 'pre') {
     a.stageT += h;
-    if (a.stageT >= preDur(a.len) / sp) { a.stage = 'sealed'; a.stageT = 0; note(S, t, 'molt', `${ga(n)} 굴 입구를 돌로 막았어요. 며칠 동안 보이지 않을 거예요.`); }
+    if (a.stageT >= preDur(S) / sp) { a.stage = 'sealed'; a.stageT = 0; note(S, t, 'molt', `${ga(n)} 굴 입구를 돌로 막았어요. 며칠 동안 보이지 않을 거예요.`); }
   } else if (a.stage === 'sealed') {
     a.stageT += h;
-    if (a.stageT >= sealDur(a.len) / sp) molt(S, t, rnd);
+    if (a.stageT >= sealDur(S) / sp) molt(S, t, rnd);
   } else if (a.stage === 'soft') {
     a.stageT += h;
-    if (a.stageT >= softDur(a.len) / sp) { a.stage = 'none'; a.stageT = 0; a.molt = 0; note(S, t, 'molt', `${n}의 껍질이 다시 단단해졌어요. 이제 딱딱한 먹이도 깰 수 있어요.`); }
+    if (a.stageT >= softDur(S) / sp) { a.stage = 'none'; a.stageT = 0; a.molt = 0; note(S, t, 'molt', `${n}의 껍질이 다시 단단해졌어요. 이제 딱딱한 먹이도 깰 수 있어요.`); }
   }
 }
 

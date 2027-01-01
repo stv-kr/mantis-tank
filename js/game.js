@@ -61,7 +61,7 @@ export const SPECIES = {
   // start, max: body length in cm when it arrives and when full grown. span: the cm over which the moults slow from a juvenile's to a grown one's (10 unless given). pace: how long a grown one's moult takes beside the peacock's. shut: it walls up its doorway for the night.
   peacock: { name: '공작갯가재', latin: 'Odontodactylus scyllarus', start: 6, max: 18, unlock: 0, note: '망치형. 낮에 활발하고 색이 화려해요.' },
   wennerae: { name: '웬네라이', latin: 'Neogonodactylus wennerae', max: 8, unlock: 0, soon: true, note: '망치형. 바위 구멍을 집으로 써요.' },
-  smithii: { name: '보라점갯가재', latin: 'Gonodactylus smithii', start: 4, max: 9, span: 5, pace: 0.6, unlock: 0, shut: true, note: '망치형. 초록 몸에 보라색 점이 있고, 해가 지면 굴 입구를 막아요.' },
+  smithii: { name: '보라점갯가재', latin: 'Gonodactylus smithii', start: 4, max: 9, span: 5, pace: 0.6, unlock: 0, shut: true, note: '망치형. 짙은 초록 몸에 마디마다 붉은 줄, 앞다리 안쪽에 보라색 점이 있어요. 해가 지면 굴 입구를 막아요.' },
   ciliata: { name: '무지개갯가재', latin: 'Pseudosquilla ciliata', max: 10, unlock: 7, soon: true, note: '작살형. 탈피 뒤 색이 바뀌기도 해요.' },
   maculata: { name: '얼룩말갯가재', latin: 'Lysiosquillina maculata', max: 40, unlock: 20, soon: true, note: '작살형. 깊은 모래굴에서 매복해요.' },
   oratoria: { name: '우리 바다 갯가재', latin: 'Oratosquilla oratoria', max: 15, unlock: 40, soon: true, note: '작살형. 수조 적응이 어려워요.' },

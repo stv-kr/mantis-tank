@@ -58,7 +58,8 @@ function cuticleBump(w, h, seed, extra) {
 
 // ---------- abdominal / thoracic tergite ----------
 // u runs round the arch (0.5 = dorsal midline), v front -> back.
-export function tergiteTex(pal, seed = 1, { blue = 0, spot = 1 } = {}) {
+// rim: { color, from, to } a bright line along the hind edge; specks: how many of the pale and dark specks stay; net: a faint pale mesh over the back
+export function tergiteTex(pal, seed = 1, { blue = 0, spot = 1, rim = null, specks = 1, net = 0 } = {}) {
   const W = 1024, H = 512;
   const c = canvas(W, H);
   const ctx = fill(c, (u, v) => {
@@ -74,6 +75,7 @@ export function tergiteTex(pal, seed = 1, { blue = 0, spot = 1 } = {}) {
     // paired dark spots
     const sp = Math.max(gauss(Math.hypot((side - 0.50) / 0.9, (v - 0.44) / 2.0), 0.050), 0.8 * gauss(Math.hypot((side - 0.22) / 0.9, (v - 0.52) / 2.0), 0.030));
     col = mix3(col, pal.spot, clamp(sp * 1.3, 0, 0.92) * spot);
+    if (net > 0) { const [f1, f2] = cells(u * 15 + seed, v * 4.2 + seed * 0.7, seed + 33); col = mix3(col, pal.bodyLight, (1 - smoothstep(0.05, 0.22, f2 - f1)) * net * (0.5 + n3)); }
     const m = 0.80 + 0.40 * n2; col = mul3(col, m);
     // pale blue pleural flank with an orange lip
     col = mix3(col, pal.pleura, smoothstep(0.86, 0.97, side + (n1 - 0.5) * 0.05) * 0.6);
@@ -82,18 +84,20 @@ export function tergiteTex(pal, seed = 1, { blue = 0, spot = 1 } = {}) {
     const line = smoothstep(0.945, 0.956, v) * (1 - smoothstep(0.975, 0.988, v));
     col = mix3(col, pal.margin, line * 0.8);
     col = mix3(col, pal.edge, smoothstep(0.98, 0.996, v) * 0.7);
+    if (rim) col = mix3(col, rim.color, smoothstep(rim.from ?? 0.915, (rim.from ?? 0.915) + 0.014, v) * (1 - smoothstep(rim.to ?? 0.975, (rim.to ?? 0.975) + 0.012, v)) * (0.86 + 0.28 * n2));
     col = mix3(col, pal.bodyDark, (1 - smoothstep(0.0, 0.10, v)) * 0.5);
     return col;
   });
   const rnd = mulberry32(seed * 7 + 1);
-  dots(ctx, rnd, 420, W, H * 0.9, 1.2, 3.2, pal.bodyDark, 0.25, 0.55);
-  dots(ctx, rnd, 320, W, H * 0.88, 1.0, 2.6, pal.speck, 0.3, 0.7);
+  dots(ctx, rnd, 420 * specks, W, H * 0.9, 1.2, 3.2, pal.bodyDark, 0.25, 0.55);
+  dots(ctx, rnd, 320 * specks, W, H * 0.88, 1.0, 2.6, pal.speck, 0.3, 0.7);
   const b = cuticleBump(W, H, seed + 40, (u, v) => -0.35 * gauss(v - 0.925, 0.012) + 0.2 * smoothstep(0.94, 0.985, v));
   return { map: tex(c), bump: tex(b.c, { srgb: false }) };
 }
 
 // ---------- carapace: green back; leo: how much of the leopard net shows on the flanks (the peacock's mark) ----------
-export function carapaceTex(pal, seed = 3, { leo = 1 } = {}) {
+// lines: { color } thin bright lines along the two long grooves and round the front and hind edges
+export function carapaceTex(pal, seed = 3, { leo = 1, lines = null, specks = 1 } = {}) {
   const W = 1024, H = 1024;
   const c = canvas(W, H);
   const groove = (u, v) => { const side = Math.abs(u * 2 - 1), gx = Math.abs(side - 0.25 - 0.03 * Math.sin(v * 5.0)); return gauss(gx, 0.012) * smoothstep(0.05, 0.14, v) * (1 - smoothstep(0.86, 0.96, v)); };
@@ -116,24 +120,29 @@ export function carapaceTex(pal, seed = 3, { leo = 1 } = {}) {
     col = mix3(col, pal.pleura, smoothstep(0.93, 0.975, side) * 0.8);
     col = mix3(col, pal.margin, Math.max(smoothstep(0.975, 0.993, side), 1 - smoothstep(0.006, 0.022, v)) * 0.85);
     col = mix3(col, pal.band, smoothstep(0.95, 0.985, v) * 0.7);
+    if (lines) {
+      const gl = gauss(side - 0.25 - 0.03 * Math.sin(v * 5.0), 0.0075) * smoothstep(0.0, 0.03, v) * (1 - smoothstep(0.93, 0.975, v));
+      const hind = smoothstep(0.955, 0.967, v) * (1 - smoothstep(0.984, 0.995, v)), front = 1 - smoothstep(0.008, 0.02, v);
+      col = mix3(col, lines.color, clamp(Math.max(gl, hind, front * 0.9), 0, 1) * (0.84 + 0.3 * n2));
+    }
     return col;
   });
   const ctx = c.getContext('2d'), rnd = mulberry32(seed * 13 + 5);
-  dots(ctx, rnd, 700, W, H, 0.9, 2.2, pal.bodyDark, 0.2, 0.5);
-  dots(ctx, rnd, 400, W, H, 0.9, 2.0, pal.speck, 0.2, 0.55);
+  dots(ctx, rnd, 700 * specks, W, H, 0.9, 2.2, pal.bodyDark, 0.2, 0.5);
+  dots(ctx, rnd, 400 * specks, W, H, 0.9, 2.0, pal.speck, 0.2, 0.55);
   const b = cuticleBump(W, H, seed + 50, (u, v) => -0.45 * groove(u, v));
   return { map: tex(c), bump: tex(b.c, { srgb: false }) };
 }
 
 // ---------- telson ----------
-export function telsonTex(pal, seed = 5) {
+// base: [dark, light] ground colours when they differ from the body's; edge: [from, to] how wide the coloured margin is
+export function telsonTex(pal, seed = 5, { base = null, edge = null, carinae = [0, 0.2, 0.42, 0.66, 0.86], conv = 0.25, ridge: rk = 1 } = {}) {
   const W = 1024, H = 1024;
   const c = canvas(W, H);
-  const carinae = [0, 0.2, 0.42, 0.66, 0.86];
   const ridge = (u, v, wd) => {
     const side = Math.abs(u * 2 - 1); let r = 0;
     for (let i = 0; i < carinae.length; i++) {
-      const cu = carinae[i] * (1 - 0.25 * v * (i > 0 ? 1 : 0)), start = i === 0 ? 0.06 : 0.12 + i * 0.03;
+      const cu = carinae[i] * (1 - conv * v * (i > 0 ? 1 : 0)), start = i === 0 ? 0.06 : 0.12 + i * 0.03;
       r = Math.max(r, gauss(side - cu, wd) * smoothstep(start, start + 0.08, v) * (1 - smoothstep(0.86, 0.97, v)));
     }
     return r;
@@ -141,12 +150,12 @@ export function telsonTex(pal, seed = 5) {
   const ctx = fill(c, (u, v) => {
     const side = Math.abs(u * 2 - 1);
     const n1 = fbm(u * 8 + seed, v * 8, 4, seed), n2 = fbm(u * 50, v * 50, 3, seed + 3);
-    let col = mix3(pal.body, pal.bodyLight, smoothstep(0.3, 0.8, n1));
-    col = mix3(col, pal.flank, 0.35 + 0.3 * v);
+    let col = base ? mix3(base[0], base[1], smoothstep(0.3, 0.8, n1)) : mix3(pal.body, pal.bodyLight, smoothstep(0.3, 0.8, n1));
+    col = mix3(col, pal.flank, base ? 0.12 : 0.35 + 0.3 * v);
     col = mul3(col, 0.82 + 0.36 * n2);
-    col = mix3(col, pal.band, ridge(u, v, 0.075) * 0.6);
-    col = mix3(col, pal.keel, ridge(u, v, 0.016) * 0.5);
-    col = mix3(col, pal.margin, smoothstep(0.84, 0.98, Math.max(side * (0.72 + 0.28 * v), v)) * 0.9);
+    col = mix3(col, pal.band, ridge(u, v, 0.075) * 0.6 * rk);
+    col = mix3(col, pal.keel, ridge(u, v, rk < 1 ? 0.045 : 0.016) * 0.5);
+    col = mix3(col, pal.margin, smoothstep(edge ? edge[0] : 0.84, edge ? edge[1] : 0.98, Math.max(side * (0.72 + 0.28 * v), v)) * 0.9);
     return col;
   });
   const rnd = mulberry32(seed + 77);
@@ -195,14 +204,18 @@ export function fringeTex(color, seed = 11, density = 46, tipColor = null) {
 
 // ---------- limbs ----------
 // Marbled skin: two colours broken into blotches, plus round spots. Wraps round the limb.
-// eye: one round mark with a ring, { u, v, ru, rv, color, ring } in texture units (u wraps round the limb), like a meral spot.
-export function marbleTex(colA, colB, seed = 13, { scale = 5, cut = 0.5, soft = 0.06, spots = null, band = null, eye = null } = {}) {
+// eye: one round mark with a ring, { u, v, ru, rv, color, ring } in texture units (u wraps round the limb), like a meral spot;
+// eye.field: the colour of that whole face of the limb. lines: { color, at: [u, ...], w } thin lines along the limb.
+export function marbleTex(colA, colB, seed = 13, { scale = 5, cut = 0.5, soft = 0.06, spots = null, band = null, eye = null, lines = null } = {}) {
   const W = 512, H = 512;
   const c = canvas(W, H);
   const ctx = fill(c, (u, v) => {
     const a = u * Math.PI * 2, n = fbm(Math.cos(a) * scale * 0.5 + 7, v * scale + Math.sin(a) * scale * 0.5, 4, seed), n2 = fbm(u * 40, v * 40, 2, seed + 2);
     let col = mix3(colA, colB, smoothstep(cut - soft, cut + soft, n));
-    if (band) col = mix3(col, band.color, smoothstep(band.from, band.to, v));
+    if (band) col = mix3(col, band.color, smoothstep(band.from, band.to, v) * (band.amount ?? 1));
+    const round = (u0) => { const d = Math.abs(u - u0) % 1; return Math.min(d, 1 - d); };
+    if (eye && eye.field) col = mix3(col, eye.field, (1 - smoothstep(0.13, 0.23, round(eye.u) + (n - 0.5) * 0.06)) * smoothstep(0.02, 0.14, v) * (1 - smoothstep(0.86, 0.98, v)));
+    if (lines) for (const u0 of lines.at) col = mix3(col, lines.color, gauss(round(u0), lines.w || 0.012) * 0.9);
     return mul3(col, 0.86 + 0.28 * n2);
   });
   if (spots) { const rnd = mulberry32(seed + 5); dots(ctx, rnd, spots.n, W, H, spots.r0 || 3, spots.r1 || 10, spots.color, 0.6, 1); }

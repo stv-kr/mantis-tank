@@ -34,30 +34,51 @@ export const PEACOCK = {
   pleo: [0.70, 0.07, 0.10], pleoTip: [0.92, 0.28, 0.22], pleoPatch: [0.04, 0.03, 0.16],
 };
 
-// Purple-spotted mantis shrimp (Gonodactylus smithii): green to dark green, yellow antennal scales, red dactyls, a red knob at the
-// base of each uropod, and on the inner face of each raptorial merus a maroon to purple spot in a white ring (Roy's List, UCMP).
-// form: where its build and markings part from the peacock's. Eyes drawn out along the stalk, small scales, a knobbly telson.
+// Purple-spotted mantis shrimp (Gonodactylus smithii), after photographs of living animals (iNaturalist observations from Hainan,
+// Guam, Queensland, Sabah and the Andamans): a glossy bottle-green body, almost black in the shade, with a thin red-orange line along
+// the hind edge of every segment and along the grooves and edges of the carapace; long olive-bronze eyes on short green stalks;
+// small bright yellow antennal scales in a broad white fringe; green legs with red-orange joints; a yellow and green tail fan in a
+// lilac-white fringe; an olive telson with six long sharp teeth; and on the pale inner face of each raptorial merus the maroon-purple
+// spot in its white ring. The propodus is teal going deep blue at its far end, beside the pink-red heel of the dactyl.
+// form: where its build and markings part from the peacock's.
+const S_GREEN = [0.10, 0.34, 0.14], S_LIME = [0.30, 0.48, 0.16], S_ORANGE = [0.88, 0.29, 0.07], S_YELLOW = [0.88, 0.80, 0.28], S_PALE = [0.55, 0.70, 0.50], S_CREAM = [0.90, 0.90, 0.74];
 export const SMITHII = {
-  body: [0.13, 0.21, 0.09], bodyLight: [0.26, 0.33, 0.13], bodyDark: [0.04, 0.08, 0.04], bodyWarm: [0.24, 0.24, 0.09],
-  flank: [0.05, 0.17, 0.10], band: [0.02, 0.06, 0.03], spot: [0.02, 0.05, 0.03], pleura: [0.46, 0.56, 0.30],
-  margin: [0.44, 0.30, 0.10], edge: [0.48, 0.52, 0.28], speck: [0.56, 0.66, 0.38],
-  cara: [0.14, 0.24, 0.10], caraLight: [0.29, 0.37, 0.15],
+  body: [0.050, 0.125, 0.068], bodyLight: [0.105, 0.235, 0.115], bodyDark: [0.012, 0.036, 0.024], bodyWarm: [0.080, 0.125, 0.050],
+  flank: [0.035, 0.130, 0.085], band: [0.012, 0.040, 0.028], spot: [0.010, 0.030, 0.020], pleura: [0.11, 0.27, 0.15],
+  margin: [0.88, 0.25, 0.07], edge: [0.66, 0.17, 0.05], speck: [0.70, 0.85, 0.80],
+  cara: [0.062, 0.160, 0.074], caraLight: [0.135, 0.285, 0.125],
   leoGround: [0.56, 0.66, 0.38], leoNet: [0.46, 0.56, 0.30], leoSpot: [0.11, 0.25, 0.11], leoSpot2: [0.08, 0.18, 0.08],
-  keel: [0.50, 0.62, 0.30], belly: [0.52, 0.50, 0.38],
-  eyeA: [0.22, 0.26, 0.24], eyeB: [0.62, 0.52, 0.56], eyeBand: [0.08, 0.10, 0.09], stalk: [0.22, 0.42, 0.20], stalkB: [0.08, 0.22, 0.10],
-  scale: [0.72, 0.62, 0.10], scaleTip: [0.95, 0.84, 0.20], scalePatch: [0.40, 0.36, 0.06], scaleLine: [0.99, 0.93, 0.50], scaleRim: [0.74, 0.30, 0.10],
-  seta: [0.90, 0.30, 0.22], setaTip: [0.98, 0.58, 0.44],
-  red: [0.78, 0.12, 0.10], redDark: [0.44, 0.05, 0.06], orange: [0.90, 0.46, 0.14], cream: [0.90, 0.90, 0.74], teal: [0.12, 0.42, 0.30], blue: [0.10, 0.36, 0.46], yellow: [0.90, 0.78, 0.22],
-  heel: [0.88, 0.16, 0.18],
-  uroBlue: [0.06, 0.30, 0.34], uroTip: [0.20, 0.56, 0.52], uroDark: [0.02, 0.10, 0.10],
-  pleo: [0.46, 0.20, 0.16], pleoTip: [0.74, 0.42, 0.34], pleoPatch: [0.10, 0.12, 0.08],
-  form: { leo: 0, spot: 0.25, eye: [0.80, 0.82, 1.30], scale: [0.72, 0.84], keel: 2.1, spr: [60, 4, 34], merus: [[0.12, 0.26, 0.12], [0.22, 0.36, 0.14]],
-    meral: { color: [0.40, 0.10, 0.50], ring: [0.97, 0.96, 0.90] }, prop: [[0.74, 0.80, 0.56], [0.90, 0.62, 0.52]], knob: [0.80, 0.12, 0.08] },
+  keel: [0.46, 0.44, 0.14], belly: [0.17, 0.26, 0.17],
+  eyeA: [0.68, 0.66, 0.44], eyeB: [0.52, 0.41, 0.17], eyeBand: [0.10, 0.07, 0.03], stalk: [0.16, 0.34, 0.15], stalkB: [0.06, 0.18, 0.08],
+  scale: [0.86, 0.78, 0.16], scaleTip: [0.96, 0.90, 0.30], scalePatch: [0.84, 0.74, 0.14], scaleLine: [0.98, 0.95, 0.55], scaleRim: [0.88, 0.84, 0.40],
+  seta: [0.93, 0.95, 0.97], setaTip: [0.86, 0.90, 1.00],
+  red: [0.82, 0.16, 0.08], redDark: [0.44, 0.05, 0.06], orange: S_ORANGE, cream: S_CREAM, teal: [0.10, 0.40, 0.30], blue: [0.10, 0.36, 0.46], yellow: S_YELLOW,
+  heel: [0.96, 0.42, 0.40],
+  uroBlue: [0.12, 0.38, 0.14], uroTip: [0.84, 0.80, 0.22], uroDark: [0.10, 0.30, 0.12],
+  pleo: [0.08, 0.36, 0.36], pleoTip: [0.40, 0.72, 0.68], pleoPatch: [0.04, 0.16, 0.20],
+  form: { leo: 0, spot: 0, specks: 0.22, net: 0.22, gloss: 1, rim: { color: [0.92, 0.27, 0.07], from: 0.922, to: 0.972 }, lines: { color: [0.88, 0.24, 0.07] },
+    dim: { wide: 0.87, caraLen: 0.245, abdLen: [0.068, 0.070, 0.072, 0.072, 0.070], telLen: 0.150 },
+    eye: [0.92, 0.96, 2.00], stalk: [0.038, 0.0095, 0.0150], rostral: 1, scale: [0.74, 0.46], fringe: 0.029,
+    keel: 1.3, keels: [[0, 0.017, 0.60], [0.19, 0.010], [0.60, 0.007], [0.92, 0.003]], keelW: 0.085, telLine: [[0, 0.74], [0.19, 1.06], [0.40, 0.66], [0.60, 0.84], [0.78, 0.50], [0.90, 0.61], [1, 0.45]], telW: 0.092,
+    telson: { base: [[0.21, 0.22, 0.07], [0.39, 0.41, 0.14]], edge: [0.94, 0.995], carinae: [0, 0.19, 0.60, 0.92], conv: 0, ridge: 0.45 }, dense: 1, eyeAim: [24, 34], scaleRoll: -22,
+    spr: [60, 4, 34], merus: [[0.05, 0.20, 0.14], [0.09, 0.30, 0.18]], meral: { color: [0.40, 0.09, 0.27], ring: [0.97, 0.97, 0.95], field: [0.90, 0.88, 0.70], ru: 0.150, rv: 0.105 },
+    prop: [[0.07, 0.30, 0.24], [0.04, 0.19, 0.16]], propBand: { color: [0.05, 0.10, 0.55], from: 0.54, to: 0.78 }, edges: { color: [0.86, 0.22, 0.08], at: [0.25, 0.75], w: 0.014 },
+    knob: [0.80, 0.16, 0.06],
+    skin: {
+      face: [[0.30, 0.46, 0.26], [0.14, 0.28, 0.14]], dact: [[0, [0.96, 0.42, 0.40]], [0.40, [0.96, 0.42, 0.40]], [0.62, [0.97, 0.74, 0.66]]],
+      leg: [[0, S_GREEN], [0.78, S_GREEN], [0.84, S_ORANGE], [0.93, S_ORANGE], [0.97, S_GREEN]],
+      legLow: [[0, S_ORANGE], [0.08, S_GREEN], [0.55, S_LIME], [0.80, [0.62, 0.60, 0.22]], [0.93, [0.80, 0.30, 0.12]]],
+      maxi: [[0, S_PALE], [0.75, S_PALE], [0.88, S_CREAM]], maxiB: [[0, S_CREAM], [0.30, S_PALE], [0.85, [0.60, 0.78, 0.62]]],
+      antA: [[0, [0.25, 0.42, 0.16]], [0.5, [0.62, 0.62, 0.20]], [0.9, S_YELLOW]], antB: [[0, S_YELLOW], [0.9, [0.92, 0.86, 0.40]]], antP: [[0, [0.16, 0.36, 0.14]], [0.6, [0.50, 0.56, 0.18]], [0.9, S_YELLOW]],
+      flag: [0.86, 0.78, 0.34], flagB: [0.90, 0.84, 0.44],
+      uroRim: [0.70, 0.74, 0.24], uroBase: [[0.10, 0.36, 0.22], [0.05, 0.20, 0.16]], spine: [0.40, 0.12, 0.06], setaU: [[0.80, 0.82, 0.96], [0.70, 0.74, 0.98]],
+    } },
 };
 export const LOOKS = { peacock: PEACOCK, smithii: SMITHII };
 
 // Body plan in units of total length.
 const DIM = {
+  wide: 1,
   abdLen: [0.074, 0.076, 0.078, 0.078, 0.076], a6Len: 0.05, telLen: 0.135,
   abdHW: [0.091, 0.097, 0.102, 0.105, 0.103, 0.092],
   thLen: [0.040, 0.038, 0.036, 0.030],            // T8, T7, T6, T5 going forward from the origin
@@ -135,7 +156,9 @@ const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3
 export class Mantis {
   constructor(pal = PEACOCK, lengthCm = 13.5, seed = 7) {
     this.pal = pal; this.L = lengthCm; this.rnd = mulberry32(seed);
-    this.form = { leo: 1, spot: 1, eye: [1, 1, 1], scale: [1, 1], keel: 1, spr: [42, 30, 20], merus: null, meral: null, prop: null, knob: null, ...(pal.form || {}) };
+    this.form = { leo: 1, spot: 1, eye: [1, 1, 1], scale: [1, 1], keel: 1, spr: [42, 30, 20], merus: null, meral: null, prop: null, knob: null, skin: {}, ...(pal.form || {}) };
+    const d = { ...DIM, ...(this.form.dim || {}) }, wd = d.wide;            // this species' body plan: its own lengths, and how wide it is built
+    this.D = wd === 1 ? d : { ...d, abdHW: d.abdHW.map((x) => x * wd), thHW: d.thHW.map((x) => x * wd) };
     this.root = new THREE.Group(); this.root.scale.setScalar(lengthCm); this.root.rotation.order = 'YXZ';
     this.body = G(this.root);
     this.mats = {}; this.tex = {};
@@ -151,43 +174,49 @@ export class Mantis {
 
   // ---------- materials ----------
   buildMaterials() {
-    const pal = this.pal, T = this.tex, M = this.mats, F = this.form;
-    const plate = (t, o = {}) => new THREE.MeshPhysicalMaterial({ map: t.map, bumpMap: t.bump, bumpScale: 0.5, roughness: 0.5, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.3, specularIntensity: 0.4, side: THREE.DoubleSide, ...o });
+    const pal = this.pal, T = this.tex, M = this.mats, F = this.form, K = F.skin;
+    const wet = F.gloss ? { roughness: 0.36, clearcoat: 0.7, clearcoatRoughness: 0.2, specularIntensity: 0.55 } : {};          // a smooth, glossy cuticle
+    const plate = (t, o = {}) => new THREE.MeshPhysicalMaterial({ map: t.map, bumpMap: t.bump, bumpScale: 0.5, roughness: 0.5, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.3, specularIntensity: 0.4, side: THREE.DoubleSide, ...wet, ...o });
     const limb = (map, o = {}) => new THREE.MeshPhysicalMaterial({ map, roughness: 0.4, metalness: 0, clearcoat: 0.45, clearcoatRoughness: 0.25, specularIntensity: 0.5, ...o });
     const flat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...c, THREE.SRGBColorSpace), roughness: 0.5, ...o });
-    T.terg = paint.tergiteTex(pal, 1, { spot: F.spot }); T.tergB = paint.tergiteTex(pal, 6, { blue: 0.45, spot: F.spot }); T.tergC = paint.tergiteTex(pal, 7, { blue: 0.9, spot: F.spot }); T.thor = paint.tergiteTex(pal, 2, { blue: 0.25, spot: F.spot }); T.cara = paint.carapaceTex(pal, 3, { leo: F.leo }); T.tel = paint.telsonTex(pal, 5);
+    const tg = { spot: F.spot, rim: F.rim || null, specks: F.specks ?? 1, net: F.net || 0 };
+    T.terg = paint.tergiteTex(pal, 1, tg); T.tergB = paint.tergiteTex(pal, 6, { blue: 0.45, ...tg }); T.tergC = paint.tergiteTex(pal, 7, { blue: 0.9, ...tg }); T.thor = paint.tergiteTex(pal, 2, { blue: 0.25, ...tg });
+    T.cara = paint.carapaceTex(pal, 3, { leo: F.leo, lines: F.lines || null, specks: F.specks ?? 1 }); T.tel = paint.telsonTex(pal, 5, F.telson || {});
     M.terg = plate(T.terg); M.tergB = plate(T.tergB); M.tergC = plate(T.tergC); M.thor = plate(T.thor); M.cara = plate(T.cara); M.tel = plate(T.tel);
     M.core = flat(pal.belly, { roughness: 0.7 });
-    M.face = limb(paint.marbleTex(pal.teal, pal.stalkB, 20, { scale: 5, cut: 0.5, soft: 0.12, spots: { n: 40, color: pal.cream, r0: 2, r1: 6 } }), { clearcoat: 0.2, roughness: 0.6 });
+    M.face = limb(K.face ? paint.marbleTex(K.face[0], K.face[1], 20, { scale: 5, cut: 0.5, soft: 0.12 }) : paint.marbleTex(pal.teal, pal.stalkB, 20, { scale: 5, cut: 0.5, soft: 0.12, spots: { n: 40, color: pal.cream, r0: 2, r1: 6 } }), { clearcoat: 0.2, roughness: 0.6 });
     M.stalk = limb(paint.marbleTex(pal.stalk, pal.stalkB, 21, { scale: 4 }));
     M.eye = eyeMaterial(pal);
     // the merus: the peacock's is red with pale spots; a species with a meral spot carries it on the inner face, which is +x on the
     // left limb and -x on the right (u = 0 and u = 0.5 round the limb), so each side has its own skin
-    if (F.meral) { const eye = (u) => ({ u, v: 0.60, ru: 0.105, rv: 0.090, ...F.meral }), [a, b] = F.merus || [pal.red, pal.redDark];
-      M.merusL = limb(paint.marbleTex(a, b, 22, { scale: 4, soft: 0.2, eye: eye(0) })); M.merus = limb(paint.marbleTex(a, b, 22, { scale: 4, soft: 0.2, eye: eye(0.5) })); }
+    if (F.meral) { const eye = (u) => ({ u, v: 0.60, ru: 0.105, rv: 0.090, ...F.meral }), [a, b] = F.merus || [pal.red, pal.redDark], o = { scale: 4, soft: 0.2, lines: F.edges || null };
+      M.merusL = limb(paint.marbleTex(a, b, 22, { ...o, eye: eye(0) })); M.merus = limb(paint.marbleTex(a, b, 22, { ...o, eye: eye(0.5) })); }
     else M.merusL = M.merus = limb(paint.marbleTex(pal.red, pal.redDark, 22, { scale: 4, spots: { n: 80, color: pal.cream, r0: 3, r1: 9 } }));
-    M.prop = F.prop ? limb(paint.marbleTex(F.prop[0], F.prop[1], 23, { scale: 3, cut: 0.5, soft: 0.3 })) : limb(paint.marbleTex(pal.cream, [0.95, 0.60, 0.46], 23, { scale: 3, cut: 0.5, soft: 0.3, spots: { n: 34, color: pal.red, r0: 4, r1: 13 } }));
-    M.dact = limb(paint.bandedTex([[0, pal.heel], [0.46, pal.heel], [0.62, pal.cream]], 24, { soft: 0.07 }), { roughness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.1 });
-    M.leg = limb(paint.bandedTex([[0, pal.teal], [0.10, pal.orange], [0.5, pal.red], [0.80, pal.cream], [0.88, pal.teal], [0.95, pal.cream]], 25));
-    M.legLow = limb(paint.bandedTex([[0, pal.cream], [0.06, pal.orange], [0.3, pal.red], [0.78, pal.redDark]], 26));
-    M.maxi = limb(paint.bandedTex([[0, pal.cream], [0.24, pal.orange], [0.31, pal.cream], [0.56, pal.orange], [0.62, pal.cream], [0.86, pal.teal], [0.92, pal.cream]], 27));
-    M.maxiB = limb(paint.bandedTex([[0, pal.cream], [0.40, pal.orange], [0.48, pal.cream], [0.80, pal.red], [0.87, pal.cream]], 28));
+    M.prop = F.prop ? limb(paint.marbleTex(F.prop[0], F.prop[1], 23, { scale: 3, cut: 0.5, soft: 0.3, band: F.propBand || null, lines: F.edges || null })) : limb(paint.marbleTex(pal.cream, [0.95, 0.60, 0.46], 23, { scale: 3, cut: 0.5, soft: 0.3, spots: { n: 34, color: pal.red, r0: 4, r1: 13 } }));
+    M.carp = F.propBand ? limb(paint.marbleTex(F.prop[0], F.prop[1], 19, { scale: 3, cut: 0.5, soft: 0.3 })) : M.prop;          // the wrist, without the band the propodus carries at its far end
+    M.dact = limb(paint.bandedTex(K.dact || [[0, pal.heel], [0.46, pal.heel], [0.62, pal.cream]], 24, { soft: 0.07 }), { roughness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.1 });
+    M.leg = limb(paint.bandedTex(K.leg || [[0, pal.teal], [0.10, pal.orange], [0.5, pal.red], [0.80, pal.cream], [0.88, pal.teal], [0.95, pal.cream]], 25));
+    M.legLow = limb(paint.bandedTex(K.legLow || [[0, pal.cream], [0.06, pal.orange], [0.3, pal.red], [0.78, pal.redDark]], 26));
+    M.maxi = limb(paint.bandedTex(K.maxi || [[0, pal.cream], [0.24, pal.orange], [0.31, pal.cream], [0.56, pal.orange], [0.62, pal.cream], [0.86, pal.teal], [0.92, pal.cream]], 27));
+    M.maxiB = limb(paint.bandedTex(K.maxiB || [[0, pal.cream], [0.40, pal.orange], [0.48, pal.cream], [0.80, pal.red], [0.87, pal.cream]], 28));
     M.pad = flat(pal.cream, { roughness: 0.8 });
-    M.antA = limb(paint.bandedTex([[0, pal.blue], [0.6, pal.teal], [0.86, pal.cream]], 29));
-    M.antB = limb(paint.bandedTex([[0, pal.yellow], [0.5, pal.orange], [0.86, pal.red], [0.94, pal.cream]], 30, { soft: 0.12 }));
-    M.antP = limb(paint.bandedTex([[0, pal.blue], [0.42, pal.cream], [0.55, pal.blue], [0.88, pal.cream]], 31));
-    M.flag = flat(pal.red); M.flagB = flat(pal.seta);
+    M.antA = limb(paint.bandedTex(K.antA || [[0, pal.blue], [0.6, pal.teal], [0.86, pal.cream]], 29));
+    M.antB = limb(paint.bandedTex(K.antB || [[0, pal.yellow], [0.5, pal.orange], [0.86, pal.red], [0.94, pal.cream]], 30, { soft: 0.12 }));
+    M.antP = limb(paint.bandedTex(K.antP || [[0, pal.blue], [0.42, pal.cream], [0.55, pal.blue], [0.88, pal.cream]], 31));
+    M.flag = flat(K.flag || pal.red); M.flagB = flat(K.flagB || pal.seta);
     const std = (map, o = {}) => new THREE.MeshPhysicalMaterial({ map, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3, ...o });
     M.scale = std(paint.bladeTex({ base: pal.scale, tip: pal.scaleTip, rim: pal.scaleRim, line: pal.scaleLine, baseDark: pal.scalePatch, patch: { color: pal.scalePatch, from: 0.50, to: 0.74, skew: 0.5 } }, 32));
-    M.uroEx = std(paint.bladeTex({ base: pal.uroBlue, tip: pal.uroTip, rim: pal.red, patch: { color: pal.uroDark, from: 0.32, to: 0.58 } }, 33));
-    M.uroEn = std(paint.bladeTex({ base: pal.uroTip, tip: pal.uroBlue, rim: pal.red, patch: { color: pal.uroDark, from: 0.42, to: 0.7 } }, 34));
-    M.uroBase = limb(paint.marbleTex(pal.teal, pal.body, 35, { scale: 5, spots: { n: 14, color: pal.orange } }));
+    const uRim = K.uroRim || pal.red;
+    M.uroEx = std(paint.bladeTex({ base: pal.uroBlue, tip: pal.uroTip, rim: uRim, vein: !!K.uroRim, patch: K.uroRim ? null : { color: pal.uroDark, from: 0.32, to: 0.58 } }, 33));
+    M.uroEn = std(paint.bladeTex(K.uroRim ? { base: pal.uroBlue, tip: pal.uroTip, rim: uRim } : { base: pal.uroTip, tip: pal.uroBlue, rim: uRim, patch: { color: pal.uroDark, from: 0.42, to: 0.7 } }, 34));
+    M.uroBase = limb(K.uroBase ? paint.marbleTex(K.uroBase[0], K.uroBase[1], 35, { scale: 5 }) : paint.marbleTex(pal.teal, pal.body, 35, { scale: 5, spots: { n: 14, color: pal.orange } }));
     M.knob = F.knob ? flat(F.knob, { roughness: 0.35 }) : null;
-    M.spine = flat(pal.red, { roughness: 0.3 });
+    M.spine = flat(K.spine || pal.red, { roughness: 0.3 });
     M.pleo = std(paint.bladeTex({ base: pal.pleo, tip: pal.pleoTip, rim: pal.pleoTip, patch: { color: pal.pleoPatch, from: 0.28, to: 0.52, amount: 0.9 } }, 36), { roughness: 0.55 });
-    M.rostral = std(paint.bladeTex({ base: pal.cara, tip: pal.caraLight, rim: pal.margin }, 37));
+    M.rostral = std(paint.bladeTex({ base: pal.cara, tip: pal.caraLight, rim: pal.margin }, 37), F.rostral ? { roughness: 0.62, clearcoat: 0.12 } : {});
     const fr = (c, seed, dens, tip) => new THREE.MeshStandardMaterial({ map: paint.fringeTex(c, seed, dens, tip), alphaTest: 0.28, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.7 });
-    M.seta = fr(pal.seta, 41, 62, pal.setaTip); M.setaPale = fr(pal.pleoTip, 42, 44, pal.setaTip);
+    M.seta = fr(pal.seta, 41, F.dense ? 96 : 62, pal.setaTip); M.setaPale = fr(pal.pleoTip, 42, 44, pal.setaTip);
+    M.setaU = K.setaU ? fr(K.setaU[0], 43, F.dense ? 96 : 62, K.setaU[1]) : M.seta;          // the fringe of the tail fan
   }
   mesh(geo, mat, parent, shadow = true) { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; if (parent) parent.add(m); return m; }
   blade(parent, mat, fmat, len, hw, opts) {
@@ -209,11 +238,11 @@ export class Mantis {
 
   // ---------- trunk: thorax, carapace, abdomen, telson ----------
   buildTrunk() {
-    const M = this.mats, D = DIM;
+    const M = this.mats, D = this.D, wd = D.wide;
     this.thorax = G(this.body);
     let z = 0; this.thz = [];
     for (let i = 0; i < 4; i++) {
-      const len = D.thLen[i], hwB = D.thHW[i], hwF = i < 3 ? D.thHW[i + 1] : 0.05;
+      const len = D.thLen[i], hwB = D.thHW[i], hwF = i < 3 ? D.thHW[i + 1] : 0.05 * wd;
       const seg = G(this.thorax, 0, 0, z + len);
       this.mesh(shell({ len, hw: P([[0, (hwF + hwB) / 2], [1, hwB]]), ht: D.ht * (0.93 - i * 0.03), hb: D.hb * 0.72, drop: 0.026 - i * 0.002, flare: 0.05, px: 0.74, py: 0.8, nv: 12, nu: 40, tuck: 0.4 }), M.thor, seg);
       this.mesh(core(len, hwB, hwB, D.ht * 0.85, D.hb), M.core, seg, false);
@@ -221,9 +250,9 @@ export class Mantis {
     }
     this.head = G(this.body, 0, 0, z - 0.012);
     const cl = D.caraLen;
-    const cg = shell({ len: cl, hw: P([[0, 0.058], [0.12, 0.067], [0.5, 0.078], [0.85, 0.086], [1, 0.085]]), ht: P([[0, 0.046], [0.4, 0.056], [1, 0.061]]), hb: 0.038, wrap: 0.26, px: 0.78, py: 0.62, tuck: 0.0, corner: 0.16, nu: 56, nv: 28, lip: 0.006, yc: -0.004 });
+    const cg = shell({ len: cl, hw: P([[0, 0.058 * wd], [0.12, 0.067 * wd], [0.5, 0.078 * wd], [0.85, 0.086 * wd], [1, 0.085 * wd]]), ht: P([[0, 0.046], [0.4, 0.056], [1, 0.061]]), hb: 0.038, wrap: 0.26, px: 0.78, py: 0.62, tuck: 0.0, corner: 0.16, nu: 56, nv: 28, lip: 0.006, yc: -0.004 });
     this.mesh(cg, M.cara, this.head).position.z = cl;
-    this.mesh(core(cl * 0.92, 0.05, 0.07, 0.045, 0.045), M.face, this.head, false).position.z = cl * 0.95;
+    this.mesh(core(cl * 0.92, 0.05 * wd, 0.07 * wd, 0.045, 0.045), M.face, this.head, false).position.z = cl * 0.95;
     this.abd = []; let parent = this.body, off = 0;
     for (let i = 0; i < 6; i++) {
       const len = i < 5 ? D.abdLen[i] : D.a6Len;
@@ -234,36 +263,45 @@ export class Mantis {
       seg.userData.len = len; this.abd.push(seg); parent = seg; off = -len;
     }
     this.telson = G(parent, 0, 0, off);
-    const tl = D.telLen, tw = 0.078;
+    const tl = D.telLen, tw = (this.form.telW || 0.078) * wd;
     const teeth = (side) => { const tri = (c, w, h) => Math.max(0, 1 - Math.abs(side - c) / w) * h; return tri(0.13, 0.10, 0.10) + tri(0.52, 0.12, 0.085) + tri(0.86, 0.10, 0.06); };
-    const outline = (side) => Math.sqrt(Math.max(0, 1 - Math.pow(side, 2.6) * 0.62)) * 0.9 + teeth(side);
-    const tg = surface(56, 30, (u, v, o) => {
+    // telLine: the hind edge drawn point by point from the middle out, [where across the half, how far back], for long sharp teeth
+    const TL = this.form.telLine;
+    const outline = TL ? (side) => { let i = 0; while (i < TL.length - 2 && side > TL[i + 1][0]) i++; const [a, b] = [TL[i], TL[i + 1]]; return lerp(a[1], b[1], clamp((side - a[0]) / (b[0] - a[0]), 0, 1)); }
+      : (side) => Math.sqrt(Math.max(0, 1 - Math.pow(side, 2.6) * 0.62)) * 0.9 + teeth(side);
+    // the ridges of the upper side: [where across the half, height, how far back it runs]; the peacock's draw together towards the hind edge
+    const KE = this.form.keels || [[0, 0.012], [0.2, 0.006], [0.42, 0.007], [0.66, 0.006]], conv = this.form.keels ? 0 : 0.25, kw = this.form.keelW || 0.05;
+    const tg = surface(TL ? 120 : 56, 30, (u, v, o) => {
       const s = u * 2 - 1, side = Math.abs(s), reach = outline(side);
       const w = tw * (1 + 0.05 * Math.sin(Math.min(1, v * 1.6) * Math.PI)) * (1 - 0.10 * v);
       const dome = 0.044 * Math.pow(1 - Math.pow(side, 2.2), 0.8) * (1 - 0.72 * v * v);
       let keel = 0;
-      for (const [c, h] of [[0, 0.012], [0.2, 0.006], [0.42, 0.007], [0.66, 0.006]]) keel += h * this.form.keel * Math.exp(-Math.pow((side - c * (1 - 0.25 * v)) / 0.05, 2)) * smoothstep(0.08, 0.22, v) * (1 - smoothstep(0.82, 0.98, v));
+      for (const [c, h, v1 = 0.98] of KE) keel += h * this.form.keel * Math.exp(-Math.pow((side - c * (1 - conv * v)) / kw, 2)) * smoothstep(0.08, 0.22, v) * (1 - smoothstep(v1 - 0.16, v1, v));
       o[0] = s * w; o[1] = dome + keel - 0.012 * v - 0.016 * side * side; o[2] = -tl * v * reach;
     }, {});
     this.mesh(tg, M.tel, this.telson);
-    const tb = surface(24, 12, (u, v, o) => { const s = u * 2 - 1, side = Math.abs(s); o[0] = s * tw * (1 - 0.10 * v); o[1] = -0.012 * v - 0.016 * side * side - 0.004 * (1 - side * side); o[2] = -tl * v * outline(side); }, { flip: true });
+    const tb = surface(TL ? 120 : 24, 12, (u, v, o) => { const s = u * 2 - 1, side = Math.abs(s); o[0] = s * tw * (1 - 0.10 * v); o[1] = -0.012 * v - 0.016 * side * side - 0.004 * (1 - side * side); o[2] = -tl * v * outline(side); }, { flip: true });
     this.mesh(tb, M.core, this.telson, false);
   }
 
   // ---------- head: rostral plate, eyes, antennules, antennae with their scales, mouth limbs ----------
   buildHead() {
-    const M = this.mats, H = this.head, cl = DIM.caraLen;
+    const M = this.mats, H = this.head, cl = this.D.caraLen, wd = this.D.wide, zf = cl - DIM.caraLen;
     // rostral plate and the little block that carries eyes and antennules
-    const rp = this.blade(H, M.rostral, null, 0.034, P([[0, 0.013], [0.35, 0.017], [0.75, 0.011], [1, 0]]), { thick: 0.003, nu: 6, nv: 8 });
+    // rostral plate: a rounded tongue, or (rostral) a broad plate drawn out into a sharp point in the middle
+    const rp = this.form.rostral ? this.blade(H, M.rostral, null, 0.042, P([[0, 0.016], [0.36, 0.0175], [0.50, 0.0060], [0.72, 0.0028], [1, 0]]), { thick: 0.003, nu: 6, nv: 14 })
+      : this.blade(H, M.rostral, null, 0.034, P([[0, 0.013], [0.35, 0.017], [0.75, 0.011], [1, 0]]), { thick: 0.003, nu: 6, nv: 8 });
     rp.position.set(0, 0.038, cl - 0.004); aim(rp, 0, -14);
-    const face = this.mesh(tube(0.086, { rx: P([[0, 0.0], [0.12, 0.046], [0.45, 0.034], [0.7, 0.019], [0.92, 0.010], [1, 0]]), ry: P([[0, 0.0], [0.12, 0.032], [0.45, 0.024], [0.7, 0.014], [0.92, 0.008], [1, 0]]), ryB: P([[0, 0.0], [0.12, 0.034], [0.45, 0.026], [0.7, 0.014], [0.92, 0.008], [1, 0]]) }, { nu: 20, nv: 14 }), M.face, H);
+    const face = this.mesh(tube(0.086, { rx: P([[0, 0.0], [0.12, 0.046 * wd], [0.45, 0.034 * wd], [0.7, 0.019], [0.92, 0.010], [1, 0]]), ry: P([[0, 0.0], [0.12, 0.032], [0.45, 0.024], [0.7, 0.014], [0.92, 0.008], [1, 0]]), ryB: P([[0, 0.0], [0.12, 0.034], [0.45, 0.026], [0.7, 0.014], [0.92, 0.008], [1, 0]]) }, { nu: 20, nv: 14 }), M.face, H);
     face.position.set(0, 0.000, cl - 0.066); face.receiveShadow = false;
     // eyes: a bean-shaped cornea on a blue stalk; the midband runs along the long axis of the bean
     this.eyes = [-1, 1].map((s) => {
-      const base = G(H, s * 0.013, 0.024, cl + 0.020); aim(base, s * 26, 50);
+      const ea = this.form.eyeAim || [26, 50];          // how the stalks are carried: out to the side and up, in degrees
+      const base = G(H, s * 0.013, 0.024, cl + 0.020); aim(base, s * ea[0], ea[1]);
       const piv = G(base);
-      this.mesh(segGeo(0.052, 0.0062, 0.0128, { nu: 12, nv: 8 }), M.stalk, piv);
-      const [ex, ey, ez] = this.form.eye, rx = 0.0190 * ex, ry = 0.0155 * ey, rz = 0.0170 * ez, zc = 0.058 + 0.0170 * (ez - 1) * 0.7;
+      const st = this.form.stalk || [0.052, 0.0062, 0.0128];          // the stalk: length, and how thick at the root and under the cornea
+      this.mesh(segGeo(st[0], st[1], st[2], { nu: 12, nv: 8 }), M.stalk, piv);
+      const [ex, ey, ez] = this.form.eye, rx = 0.0190 * ex, ry = 0.0155 * ey, rz = 0.0170 * ez, zc = this.form.stalk ? st[0] + rz * 0.62 : 0.058 + 0.0170 * (ez - 1) * 0.7;
       const eg = surface(32, 22, (u, v, o) => { const th = u * Math.PI * 2, ph = v * Math.PI, sp = Math.sin(ph); o[0] = rx * sp * Math.cos(th); o[1] = ry * sp * Math.sin(th); o[2] = zc - rz * Math.cos(ph); }, { wrapU: true });
       this.mesh(eg, M.eye, piv);
       return { s, base, piv, yaw: 0, pitch: 0, roll: 0, ty: 0, tp: 0, tr: 0, next: 0, speed: 8 };
@@ -282,11 +320,11 @@ export class Mantis {
     });
     // antennae: stout banded base, the big green-and-black scale with its red fringe, and a red whip
     this.antennae = [-1, 1].map((s) => {
-      const base = G(H, s * 0.040, -0.010, cl - 0.022); aim(base, s * 24, 2);
+      const base = G(H, s * 0.040 * wd, -0.010, cl - 0.022); aim(base, s * 24, 2);
       this.mesh(segGeo(0.042, 0.014, 0.011, { nu: 9, nv: 5 }), M.antP, base);
       const sp = G(base, s * 0.004, 0.0, 0.034);
       const [sl, sw] = this.form.scale, hw = P([[0, 0.010 * sw], [0.14, 0.025 * sw], [0.45, 0.036 * sw], [0.78, 0.033 * sw], [0.94, 0.019 * sw], [1, 0.0]]);
-      const bl = this.blade(sp, M.scale, M.seta, 0.148 * sl, hw, { thick: 0.0030, fringe: 0.022, cup: 0.20, skew: (v) => s * 0.008 * Math.sin(Math.PI * v), nu: 9, nv: 20, fringeFrom: 0.10 });
+      const bl = this.blade(sp, M.scale, M.seta, 0.148 * sl, hw, { thick: 0.0030, fringe: this.form.fringe || 0.022, cup: 0.20, skew: (v) => s * 0.008 * Math.sin(Math.PI * v), nu: 9, nv: 20, fringeFrom: 0.10 });
       const fb = G(base, -s * 0.006, 0.008, 0.036); aim(fb, s * 6, 10);
       this.mesh(segGeo(0.034, 0.0048, 0.004, { nu: 7, nv: 4 }), M.antP, fb);
       const f2 = G(fb, 0, 0, 0.032); aim(f2, s * 8, -4); this.mesh(segGeo(0.03, 0.004, 0.0032, { nu: 7, nv: 4 }), M.antB, f2);
@@ -296,7 +334,7 @@ export class Mantis {
     // maxillipeds: candy-striped grooming limbs under the head, never quite still
     this.maxis = [];
     for (let i = 0; i < 3; i++) for (const s of [-1, 1]) {
-      const b = G(H, s * (0.020 + i * 0.003), -0.040, 0.112 + i * 0.03);
+      const b = G(H, s * (0.020 + i * 0.003), -0.040, 0.112 + zf + i * 0.03);
       const a = G(b); this.mesh(segGeo(0.05, 0.0062, 0.0050, { nu: 8, nv: 5 }), i === 1 ? M.maxiB : M.maxi, a);
       const c = G(a, 0, 0, 0.048); this.mesh(segGeo(0.044, 0.0050, 0.0042, { nu: 8, nv: 5 }), i === 1 ? M.maxi : M.maxiB, c);
       const pad = this.mesh(segGeo(0.022, 0.0066, 0.005, { nu: 9, nv: 7, flat: 0.6, bulge: 0.35 }), M.pad, c); pad.position.z = 0.038;
@@ -308,14 +346,14 @@ export class Mantis {
 
   // ---------- raptorial appendages: merus, carpus, propodus, dactyl with its club heel ----------
   buildRaptorials() {
-    const M = this.mats, H = this.head;
+    const M = this.mats, H = this.head, wd = this.D.wide, zf = this.D.caraLen - DIM.caraLen;
     this.raps = [-1, 1].map((s) => {
-      const base = G(H, s * 0.043, -0.036, 0.055);
+      const base = G(H, s * 0.043 * wd, -0.036, 0.055 + zf);
       const merus = G(base);
       const mry = P([[0, 0], [0.05, 0.013], [0.3, 0.023], [0.66, 0.0275], [0.9, 0.023], [1, 0.0]]);
       this.mesh(tube(0.172, { rx: (t) => mry(t) * 0.70, ry: mry, ryB: (t) => mry(t) * 0.62 }, { nu: 22, nv: 20 }), s < 0 ? M.merusL : M.merus, merus);
       const carpus = G(merus, 0, -0.006, 0.166);
-      const cm = this.mesh(segGeo(0.034, 0.013, 0.012, { nu: 10, nv: 6, bulge: 0.15 }), M.prop, carpus); cm.position.set(0, -0.002, -0.014);
+      const cm = this.mesh(segGeo(0.034, 0.013, 0.012, { nu: 10, nv: 6, bulge: 0.15 }), M.carp, carpus); cm.position.set(0, -0.002, -0.014);
       const prop = G(carpus, 0, -0.010, 0.010);
       const pry = P([[0, 0], [0.05, 0.011], [0.2, 0.016], [0.8, 0.0145], [0.95, 0.012], [1, 0]]);
       this.mesh(tube(0.150, { rx: (t) => pry(t) * 0.72, ry: pry }, { nu: 18, nv: 14 }), M.prop, prop);
@@ -329,7 +367,7 @@ export class Mantis {
 
   // ---------- walking legs (IK) and swimmerets ----------
   buildLegs() {
-    const M = this.mats;
+    const M = this.mats, wd = this.D.wide, wl = 0.5 + 0.5 * wd;
     this.legs = [];
     const hz = [0.100, 0.064, 0.024], fz = [0.040, 0.004, -0.036], fx = [0.100, 0.110, 0.104];
     for (let i = 0; i < 3; i++) for (const s of [-1, 1]) {
@@ -339,14 +377,14 @@ export class Mantis {
       this.mesh(segGeo(l2, 0.0064, 0.0020, { nu: 12, nv: 7, bulge: 0.12 }), M.legLow, lower);
       const brush = leaf(l2 * 0.92, (v) => 0.0012 * (1 - v), { thick: 0.0005, nu: 2, nv: 10, fringe: 0.011, fringeFrom: 0.3 });
       const bm = this.mesh(brush.fringe, M.setaPale, lower, false); bm.rotation.z = Math.PI / 2;
-      this.legs.push({ s, i, upper, lower, l1, l2, hip: new THREE.Vector3(s * 0.052, -0.036, hz[i]), rest: new THREE.Vector3(s * (fx[i] + 0.010), DIM.ground, hz[i] + fz[i]),
+      this.legs.push({ s, i, upper, lower, l1, l2, hip: new THREE.Vector3(s * 0.052 * wd, -0.036, hz[i]), rest: new THREE.Vector3(s * (fx[i] + 0.010) * wl, this.D.ground, hz[i] + fz[i]),
         foot: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), stepping: false, k: 0, dur: 0.2, init: false, group: (i + (s > 0 ? 1 : 0)) % 2 });
     }
     this.pleos = [];
     for (let i = 0; i < 5; i++) {
       const seg = this.abd[i], len = seg.userData.len;
       for (const s of [-1, 1]) {
-        const h = G(seg, s * 0.040, -0.022, -len * 0.40);
+        const h = G(seg, s * 0.040 * wd, -0.022, -len * 0.40);
         const hw = P([[0, 0.014], [0.3, 0.036], [0.7, 0.038], [0.93, 0.020], [1, 0]]);
         const bl = this.blade(h, M.pleo, M.setaPale, 0.072, hw, { thick: 0.005, fringe: 0.016, nu: 7, nv: 10, fringeFrom: 0.2 });
         bl.rotation.z = s * 0.2;
@@ -359,7 +397,7 @@ export class Mantis {
   buildTail() {
     const M = this.mats, a6 = this.abd[5];
     this.uros = [-1, 1].map((s) => {
-      const piv = G(a6, s * 0.070, -0.010, -0.030);
+      const piv = G(a6, s * 0.070 * this.D.wide, -0.010, -0.030);
       const u = G(piv);                         // local +Z runs down the uropod; local x * s points inward
       this.mesh(segGeo(0.050, 0.014, 0.013, { nu: 9, nv: 5, flat: 1.4 }), M.uroBase, u);
       if (M.knob) { const k = this.mesh(new THREE.SphereGeometry(0.0085, 10, 8), M.knob, u, false); k.position.set(0, 0.0125, 0.014); k.scale.set(1.15, 0.75, 1.3); }
@@ -371,9 +409,9 @@ export class Mantis {
         const c = new THREE.ConeGeometry(0.0022, 0.012 + k * 0.0012, 5); c.rotateX(Math.PI / 2); c.translate(0, 0, 0.006);
         const sp = this.mesh(c, M.spine, ex, false); sp.position.set(-s * 0.013, 0, 0.010 + k * 0.0052); sp.rotation.y = -s * (62 - k * 3) * D2R;
       }
-      const pad = this.blade(ex, M.uroEx, M.seta, 0.074, P([[0, 0.010], [0.3, 0.024], [0.65, 0.027], [0.9, 0.016], [1, 0]]), { thick: 0.0028, fringe: 0.021, nu: 6, nv: 12, fringeFrom: 0.1 });
+      const pad = this.blade(ex, M.uroEx, M.setaU, 0.074, P([[0, 0.010], [0.3, 0.024], [0.65, 0.027], [0.9, 0.016], [1, 0]]), { thick: 0.0028, fringe: 0.021, nu: 6, nv: 12, fringeFrom: 0.1 });
       pad.position.set(0, 0, 0.050);
-      const en = this.blade(u, M.uroEn, M.seta, 0.092, P([[0, 0.009], [0.3, 0.020], [0.65, 0.023], [0.9, 0.013], [1, 0]]), { thick: 0.0028, fringe: 0.019, nu: 6, nv: 12, fringeFrom: 0.15 });
+      const en = this.blade(u, M.uroEn, M.setaU, 0.092, P([[0, 0.009], [0.3, 0.020], [0.65, 0.023], [0.9, 0.013], [1, 0]]), { thick: 0.0028, fringe: 0.019, nu: 6, nv: 12, fringeFrom: 0.15 });
       en.position.set(s * 0.011, -0.004, 0.040); en.rotation.y = s * 14 * D2R;
       return { s, piv, u };
     });
@@ -442,9 +480,10 @@ export class Mantis {
         fl.links.forEach((l, j) => { if (j > 0) l.rotation.set((0.05 + 0.03 * Math.sin(t * 2.3 + j * 0.9 + k * 2 + a.s) + (k === 0 ? -0.05 : 0.03) + f * 0.12) * (j * 0.5), 0.04 * Math.sin(t * 1.9 + j + k) * a.s, 0); });
       });
     }
+    const sr = this.form.scaleRoll ?? -56;          // how steeply the antennal scales are held when at ease (they lie flat in the spread)
     for (const a of this.antennae) {
       const sw = Math.sin(t * 0.7 + a.s * 2.1);
-      aim(a.sp, a.s * (24 + sw * 3 + p.spread * 44 + p.alert * 10), -14 + p.spread * 16 + p.alert * 4, a.s * (-56 + p.spread * 126 + p.alert * 12) + sw * 2);
+      aim(a.sp, a.s * (24 + sw * 3 + p.spread * 44 + p.alert * 10), -14 + p.spread * 16 + p.alert * 4, a.s * (sr + p.spread * (70 - sr) + p.alert * 12) + sw * 2);
       aim(a.fb, a.s * (6 + 6 * Math.sin(t * 0.8 + a.s)), 10 + 5 * Math.sin(t * 1.3 + a.s * 2));
       a.links.forEach((l, j) => { if (j > 0) l.rotation.set(0.05 + 0.03 * Math.sin(t * 1.6 + j * 0.8 + a.s), a.s * (0.07 + 0.04 * Math.sin(t * 1.2 + j * 0.7)), 0); });
     }
@@ -498,7 +537,7 @@ export class Mantis {
     let worst = null, worstD = 0;
     for (const leg of this.legs) {
       if (p.mode !== 'walk') {                 // tucked against the body while swimming or resting inside
-        _v.set(leg.s * 0.072, -0.074, leg.hip.z - 0.03 + 0.006 * Math.sin(this.clock * 3 + leg.i * 1.4 + leg.s));
+        _v.set(leg.s * 0.072 * this.D.wide, -0.074, leg.hip.z - 0.03 + 0.006 * Math.sin(this.clock * 3 + leg.i * 1.4 + leg.s));
         this.solveLeg(leg, _v); leg.init = false; leg.stepping = false; continue;
       }
       _v.copy(leg.rest); this.body.localToWorld(_v);
@@ -537,7 +576,7 @@ export class Mantis {
     this.pose(dt, t);
     this.updateLegs(dt);
     this.head.updateWorldMatrix(true, false);
-    this.headWorld.set(0, 0.01, DIM.caraLen).applyMatrix4(this.head.matrixWorld);
+    this.headWorld.set(0, 0.01, this.D.caraLen).applyMatrix4(this.head.matrixWorld);
   }
 }
 
